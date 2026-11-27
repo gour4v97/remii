@@ -1,0 +1,118 @@
+[
+  {
+    "version": "1.5.0",
+    "date": "2026-11-21",
+    "items": [
+      { "kind": "new", "text": "Local mode: transcribe on this PC, with no keys or internet. Turn it on in Dictation.", "platforms": ["windows"] },
+      { "kind": "improved", "text": "Dictation now starts the moment you press: Remi keeps the microphone on. Change it in Dictation, then Microphone.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-11-20",
+    "items": [
+      { "kind": "new", "text": "A new, smaller overlay pill with thin sound bars, at the bottom centre by default." },
+      { "kind": "new", "text": "Move the overlay anywhere: Dictation, then Overlay position, then Move overlay. Drag it, then ✓ saves and ✗ cancels. Reset position puts it back." },
+      { "kind": "improved", "text": "The first Recording starts faster, and Stop or Esc now work while the microphone is starting.", "platforms": ["windows"] },
+      { "kind": "improved", "text": "The Overlay size setting is gone: there is one pill size on every screen." }
+    ]
+  },
+  {
+    "version": "0.79.0",
+    "date": "2026-11-13",
+    "items": [
+      { "kind": "new", "text": "Settings moved into a sidebar, with a page each for Dictation, Words, API keys and General." },
+      { "kind": "new", "text": "After an update, Remi shows what changed, and What's new lists every release." },
+      { "kind": "improved", "text": "When an update is ready, the banner can show what it brings before you restart." },
+      { "kind": "improved", "text": "The window opens compact, and you can now resize it or make it full screen." }
+    ]
+  },
+  {
+    "version": "0.77.0",
+    "date": "2026-11-11",
+    "items": [
+      { "kind": "new", "text": "After steady use, Remi may ask for a GitHub star. The Star prompt switch turns this off." },
+      { "kind": "new", "text": "A Support card in Settings lets you star Remi on GitHub any time." }
+    ]
+  },
+  {
+    "version": "0.75.0",
+    "date": "2026-11-11",
+    "items": [
+      { "kind": "new", "text": "Remi now runs on Macs with Apple Silicon and macOS 13 or later.", "platforms": ["mac"] }
+    ]
+  },
+  {
+    "version": "0.74.2",
+    "date": "2026-11-08",
+    "items": [
+      { "kind": "fixed", "text": "Fixed a rare case where a long dictation came out as only a few words.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.74.1",
+    "date": "2026-11-08",
+    "items": [
+      { "kind": "fixed", "text": "A quick tap with no speech no longer pastes \"Thank you.\"", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.74.0",
+    "date": "2026-11-06",
+    "items": [
+      { "kind": "new", "text": "A first-run Setup screen walks you through your two free API keys.", "platforms": ["windows"] },
+      { "kind": "new", "text": "The window now has an Overview with your last Transcript, and Settings on its own tab.", "platforms": ["windows"] },
+      { "kind": "new", "text": "When an update is ready, a banner offers to restart and install it.", "platforms": ["windows"] },
+      { "kind": "improved", "text": "Informal tone keeps capitals at the start of sentences and for \"I\".", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.73.0",
+    "date": "2026-11-06",
+    "items": [
+      { "kind": "improved", "text": "Informal tone writes in lowercase and turns more chat phrases into abbreviations.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.71.0",
+    "date": "2026-11-05",
+    "items": [
+      { "kind": "new", "text": "An Informal tone switch turns chat phrases into abbreviations and drops the final full stop.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.69.2",
+    "date": "2026-11-04",
+    "items": [
+      { "kind": "improved", "text": "The check mark after a paste now clears after a moment instead of lingering.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.69.1",
+    "date": "2026-11-03",
+    "items": [
+      { "kind": "improved", "text": "The Trigger Key picker now offers presets only. A custom key saved earlier goes back to Ctrl+Win.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.68.0",
+    "date": "2026-11-03",
+    "items": [
+      { "kind": "new", "text": "Choose your own Trigger Key in Settings. It applies straight away, no restart.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.67.0",
+    "date": "2026-11-03",
+    "items": [
+      { "kind": "new", "text": "Say \"new line\" or \"new paragraph\", punctuation marks, quotes or first/second lists, and Remi formats them.", "platforms": ["windows"] }
+    ]
+  },
+  {
+    "version": "0.66.0",
+    "date": "2026-11-03",
+    "items": [
+      { "kind": "new", "text": "First release of Remi for Windows: hold Ctrl+Win, speak, and your words are pasted where you type.", "platforms": ["windows"] }
+    ]
+  }
+]

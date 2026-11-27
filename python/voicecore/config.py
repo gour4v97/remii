@@ -19,8 +19,16 @@ DEFAULTS = {
     "hotkey": "",  # each app sets its own default
     "local_model": "large-v3-turbo-q5_0",
     "delivery_mode": "type",       # voice-trans only
+    "auto_paste": True,
     "writing_mode": "smart",
+    "tone": "formal",
     "language": "hinglish",
+    "mode": "local",               # local | cloud
+    "cloud_fallback_to_local": True,
+    "voice_browser_commands": False,
+    "keep_mic_ready": "while_running",
+    "star_prompt": True,
+    "seen_version": "0.4.0",
     "cdp_port": 9222,
     "voice_feedback": True,
     "auto_launch_browser": True,
