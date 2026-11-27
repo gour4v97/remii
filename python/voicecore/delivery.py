@@ -1,4 +1,4 @@
-"""Text delivery: SendInput Unicode typing + clipboard (voisu's order of guarantees)."""
+"""Text delivery: SendInput Unicode typing + clipboard."""
 import ctypes
 import time
 

@@ -10,9 +10,13 @@ import time
 
 import pystray
 
-from voicecore import asr, autostart, config, delivery, history
+from voicecore import asr, autostart, cloud_asr, config, delivery, history, router
 from voicecore.app import TrayApp, COLORS
+from voicecore.formatting import apply_boost_words, apply_formatting_commands
+from voicecore.overlay import PillOverlay
+from voicecore.tone import apply_tone
 from voicecore.translit import smart_writing, to_roman
+from voicecore.ui_server import UiBridge, UiServer, open_ui_window
 
 APP = "voice-trans-py"
 HOTKEY_DEFAULT = "ctrl+alt+space"
@@ -48,22 +52,55 @@ def apply_dictionary(text: str, terms: list[str]) -> str:
     return text
 
 
-def process(pcm: bytes, cfg, tray: TrayApp):
+def _transcribe(pcm: bytes, cfg: dict, terms: list[str]) -> str:
+    lang = cfg.get("language", "hinglish")
+    prompt = ", ".join(terms[:20])
+    if cfg.get("mode", "local") == "cloud":
+        try:
+            return cloud_asr.transcribe_cloud(pcm, language=lang, prompt=prompt)
+        except Exception:
+            if not cfg.get("cloud_fallback_to_local", True):
+                raise
+    return asr.transcribe_pcm(pcm, cfg["local_model"], lang, cfg)
+
+
+def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
     started = time.time()
     try:
+        if bridge:
+            bridge.set_phase("processing")
+        if overlay:
+            overlay.show("processing")
         if len(pcm) < 9600:
             raise RuntimeError("Recording too short.")
         if asr.peak_amplitude(pcm) <= 32:
             raise RuntimeError("Silent recording — is the right mic selected?")
-        text = asr.transcribe_pcm(pcm, cfg["local_model"], cfg.get("language", "hinglish"), cfg)
+        terms = load_dictionary()
+        text = _transcribe(pcm, cfg, terms)
         if cfg.get("language", "hinglish") == "hinglish":
             text = to_roman(text)
+        text = apply_formatting_commands(text)
         text = smart_writing(text, cfg.get("writing_mode", "smart"))
-        text = apply_dictionary(text, load_dictionary())
+        text = apply_boost_words(text, terms)
+        text = apply_tone(text, cfg.get("tone", "formal"))
         if not text.strip():
             raise RuntimeError("Empty transcript.")
 
-        mode = cfg.get("delivery_mode", "type")
+        if bridge:
+            bridge.set_last_transcript(text)
+            bridge.star.record_dictation()
+        if cfg.get("voice_browser_commands", False):
+            outcome = router.run(text, cfg)
+            if outcome.ok:
+                history.append(APP, {"transcript": text, "detail": f"cdp:{outcome.detail}", "ok": True,
+                                     "ms": int((time.time() - started) * 1000)})
+                if bridge:
+                    bridge.set_phase("idle")
+                if overlay:
+                    overlay.show("done", outcome.spoken)
+                return
+
+        mode = "clipboard" if not cfg.get("auto_paste", True) else cfg.get("delivery_mode", "type")
         if mode == "clipboard":
             delivery.set_clipboard(text)
             detail = "clipboard"
@@ -73,18 +110,26 @@ def process(pcm: bytes, cfg, tray: TrayApp):
             detail = "type"
         history.append(APP, {"transcript": text, "detail": detail, "ok": True,
                              "ms": int((time.time() - started) * 1000)})
+        if bridge:
+            bridge.set_phase("idle")
+        if overlay:
+            overlay.show("done", "Copied" if detail == "clipboard" else "Done")
     except Exception as ex:
         history.append(APP, {"transcript": "", "detail": "error", "ok": False,
                              "error": str(ex), "ms": int((time.time() - started) * 1000)})
+        if bridge:
+            bridge.set_phase("error", str(ex))
+        if overlay:
+            overlay.show("error", str(ex)[:48])
         tray.notify("Voice Trans (py) failed", str(ex), error=True)
 
 
-def toggle(tray: TrayApp, cfg):
+def toggle(tray: TrayApp, cfg, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
     with _lock:
         if _state["busy"]:
             return
         if _state["capturing"] is None:
-            cap = _start_recording(tray, cfg)
+            cap = _start_recording(tray, cfg, bridge, overlay)
             if cap:
                 _state["capturing"] = cap
         else:
@@ -95,14 +140,18 @@ def toggle(tray: TrayApp, cfg):
         pcm = cap.stop_and_read()
         _state["busy"] = False
         tray.set_state("idle", cfg.get("hotkey", HOTKEY_DEFAULT))
-        threading.Thread(target=process, args=(pcm, cfg, tray), daemon=True).start()
+        threading.Thread(target=process, args=(pcm, cfg, tray, bridge, overlay), daemon=True).start()
 
 
-def _start_recording(tray: TrayApp, cfg):
+def _start_recording(tray: TrayApp, cfg, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
     try:
         cap = _Mic()
         cap.start()
         tray.set_state("recording", cfg.get("hotkey", HOTKEY_DEFAULT))
+        if bridge:
+            bridge.set_phase("recording")
+        if overlay:
+            overlay.show("recording")
         return cap
     except Exception as ex:
         tray.notify("Microphone", str(ex), error=True)
@@ -123,20 +172,26 @@ class _Mic:
         return self._cap.stop_and_read()
 
 
-def build_tray(cfg) -> TrayApp:
+def build_tray(cfg, ui_url: str, bridge: UiBridge, overlay: PillOverlay) -> TrayApp:
     hotkey = cfg.get("hotkey") or HOTKEY_DEFAULT
 
     def toggle_action(icon, item):
-        toggle(tray, cfg)
+        toggle(tray, cfg, bridge, overlay)
+
+    def open_settings(icon, item):
+        open_ui_window(ui_url)
 
     def set_mode(mode):
         def action(icon, item):
             cfg["delivery_mode"] = mode
+            cfg["auto_paste"] = mode != "clipboard"
             config.save(APP, cfg)
+            bridge.emit("state-changed", None)
         return action
 
     menu = [
-        pystray.MenuItem("Toggle dictation", toggle_action, default=True),
+        pystray.MenuItem("Open Remi", open_settings, default=True),
+        pystray.MenuItem("Toggle dictation", toggle_action),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(lambda item: f"Delivery: type  {'✓' if cfg.get('delivery_mode','type')=='type' else ''}",
                          set_mode("type")),
@@ -146,7 +201,8 @@ def build_tray(cfg) -> TrayApp:
                          set_mode("guarded")),
     ]
     tray = TrayApp(APP, hotkey, LETTER, IDLE_COLOR, menu)
-    tray.on_toggle = lambda: toggle(tray, cfg)
+    tray.on_toggle = lambda: toggle(tray, cfg, bridge, overlay)
+    bridge.on_hotkey_change = tray.set_hotkey
     return tray
 
 
@@ -154,11 +210,14 @@ def main():
     ap = argparse.ArgumentParser(description="Voice Trans (Python port)")
     ap.add_argument("cmd", nargs="?", default="start",
                     choices=["start", "history", "model", "autostart"])
+    ap.add_argument("payload", nargs="?", default="")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--ui", action="store_true", help="Open the Remi UI window on start")
     args = ap.parse_args()
 
     cfg = config.load(APP)
-    cfg.setdefault("hotkey", HOTKEY_DEFAULT)
+    if not cfg.get("hotkey"):
+        cfg["hotkey"] = HOTKEY_DEFAULT
 
     if args.cmd == "model":
         from remi import model_cmd  # shared downloader
@@ -174,9 +233,14 @@ def main():
         return
 
     asr.prewarm(cfg)
-    print(f"Voice Trans (Python) — hotkey: {cfg['hotkey']} — tray icon starting…")
-    print("NOTE: stop the .NET voice-trans daemon first if it is running (same hotkey).")
-    tray = build_tray(cfg)
+    bridge = UiBridge(APP, cfg)
+    server = UiServer(bridge)
+    ui_url = server.start()
+    overlay = PillOverlay()
+    print(f"Voice Trans (Python) — hotkey: {cfg['hotkey']} — UI: {ui_url}")
+    if args.ui:
+        open_ui_window(ui_url)
+    tray = build_tray(cfg, ui_url, bridge, overlay)
     tray.run()
 
 

@@ -13,6 +13,7 @@ import pystray
 from voicecore import asr, autostart, browser, config, history, router, tts
 from voicecore.app import TrayApp, COLORS
 from voicecore.translit import to_roman
+from voicecore.ui_server import UiBridge, UiServer, open_ui_window
 
 APP = "remi-py"
 HOTKEY_DEFAULT = "ctrl+alt+b"
@@ -163,11 +164,14 @@ def say_audio(path: str) -> int:
     return 0 if outcome.ok else 2
 
 
-def build_tray(cfg) -> TrayApp:
+def build_tray(cfg, ui_url: str, bridge: UiBridge) -> TrayApp:
     hotkey = cfg.get("hotkey") or HOTKEY_DEFAULT
 
     def toggle_action(icon, item):
         toggle(tray, cfg)
+
+    def open_settings(icon, item):
+        open_ui_window(ui_url)
 
     def start_browser(icon, item):
         exe = browser.find_browser_exe()
@@ -183,13 +187,15 @@ def build_tray(cfg) -> TrayApp:
         config.save(APP, cfg)
 
     menu = [
-        pystray.MenuItem("Speak a command", toggle_action, default=True),
+        pystray.MenuItem("Open Remi", open_settings, default=True),
+        pystray.MenuItem("Speak a command", toggle_action),
         pystray.MenuItem("Start browser (voice control)", start_browser),
         pystray.MenuItem(lambda item: f"Voice feedback  {'✓' if cfg.get('voice_feedback', True) else ''}",
                          toggle_feedback),
     ]
     tray = TrayApp(APP, hotkey, LETTER, IDLE_COLOR, menu)
     tray.on_toggle = lambda: toggle(tray, cfg)
+    bridge.on_hotkey_change = tray.set_hotkey
     return tray
 
 
@@ -199,10 +205,12 @@ def main():
                     choices=["start", "say", "say-audio", "history", "doctor",
                              "model", "autostart"])
     ap.add_argument("payload", nargs="?", help="command text / wav path")
+    ap.add_argument("--ui", action="store_true", help="Open the Remi UI window on start")
     args = ap.parse_args()
 
     cfg = config.load(APP)
-    cfg.setdefault("hotkey", HOTKEY_DEFAULT)
+    if not cfg.get("hotkey"):
+        cfg["hotkey"] = HOTKEY_DEFAULT
 
     if args.cmd == "say":
         if not args.payload:
@@ -230,9 +238,13 @@ def main():
         return 0
 
     asr.prewarm(cfg)
-    print(f"Remi (Python) — hotkey: {cfg['hotkey']} — tray icon starting…")
-    print("NOTE: stop the .NET remi daemon first if it is running (same hotkey).")
-    tray = build_tray(cfg)
+    bridge = UiBridge(APP, cfg)
+    server = UiServer(bridge)
+    ui_url = server.start()
+    print(f"Remi (Python) — hotkey: {cfg['hotkey']} — UI: {ui_url}")
+    if args.ui:
+        open_ui_window(ui_url)
+    tray = build_tray(cfg, ui_url, bridge)
     tray.run()
 
 

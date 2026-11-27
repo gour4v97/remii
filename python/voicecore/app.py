@@ -53,6 +53,13 @@ class TrayApp:
         if self.on_toggle:
             threading.Thread(target=self.on_toggle, daemon=True).start()
 
+    def set_hotkey(self, new_hotkey: str):
+        try:
+            keyboard.unhook_all_hotkeys()
+        except Exception:
+            pass
+        keyboard.add_hotkey(new_hotkey, self._hotkey_pressed)
+
     def _quit(self, icon, item):
         icon.stop()
         import os
