@@ -38,6 +38,7 @@ class UiBridge:
         self.lock = threading.Lock()
         self.last_text: str | None = None
         self.phase: dict[str, Any] | None = None
+        self._dl = {"active": False, "downloaded": 0, "total": 0, "error": None}
         self._subscribers: list[queue.Queue[str]] = []
         self._sub_lock = threading.Lock()
 
@@ -125,10 +126,10 @@ class UiBridge:
             "engineTier": "accurate" if "large" in model_name else "fast",
             "engineDevice": "cuda" if has_gpu else "cpu",
             "installed": installed,
-            "downloading": False,
-            "downloaded": 0,
-            "total": 0,
-            "error": None,
+            "downloading": self._dl["active"],
+            "downloaded": self._dl["downloaded"],
+            "total": self._dl["total"],
+            "error": self._dl["error"],
             "cloudUntilDownloaded": False,
         }
 
@@ -268,9 +269,53 @@ class UiBridge:
                 url = "https://console.groq.com/keys" if prov == "groq" else "https://console.deepgram.com/"
                 webbrowser.open(url)
                 return None
-            if cmd in ("close_star_banner", "start_overlay_move", "finish_overlay_move", "reset_overlay_position", "download_local_model", "cancel_local_download", "remove_local_model"):
+            if cmd == "download_local_model":
+                model = args.get("model") or self.cfg.get("local_model", "large-v3-turbo-q5_0")
+                name = "base" if model == "fast" else ("large-v3-turbo-q5_0" if model == "accurate" else str(model))
+                if not self._dl["active"]:
+                    self._start_model_download(name)
+                return None
+            if cmd == "remove_local_model":
+                model = args.get("model") or self.cfg.get("local_model", "large-v3-turbo-q5_0")
+                name = "base" if model == "fast" else ("large-v3-turbo-q5_0" if model == "accurate" else str(model))
+                p = config.LOCALAPPDATA / "models" / f"ggml-{name}.bin"
+                if p.exists():
+                    p.unlink()
+                self.emit("state-changed", None)
+                return None
+            if cmd in ("close_star_banner", "start_overlay_move", "finish_overlay_move", "reset_overlay_position", "cancel_local_download"):
                 return None
             raise ValueError(f"Unknown command: {cmd}")
+
+    def _start_model_download(self, name: str) -> None:
+        import urllib.request as _u
+
+        self._dl.update({"active": True, "downloaded": 0, "total": 0, "error": None})
+        self.emit("state-changed", None)
+
+        def worker() -> None:
+            url = f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{name}.bin"
+            target = config.LOCALAPPDATA / "models" / f"ggml-{name}.bin"
+            tmp = target.with_suffix(".tmp")
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+
+                def prog(blocks: int, bs: int, total: int) -> None:
+                    self._dl["downloaded"] = blocks * bs
+                    if total > 0:
+                        self._dl["total"] = total
+
+                _u.urlretrieve(url, tmp, reporthook=prog)
+                os.replace(tmp, target)
+            except Exception as ex:
+                self._dl["error"] = str(ex)
+                if tmp.exists():
+                    tmp.unlink()
+            finally:
+                self._dl["active"] = False
+                self.emit("state-changed", None)
+
+        threading.Thread(target=worker, daemon=True).start()
 
 
 class UiServer:
