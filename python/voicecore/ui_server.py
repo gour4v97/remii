@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from voicecore import asr, autostart, cloud_asr, config, history
+from voicecore.star_prompt import StarPrompt
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
@@ -39,6 +40,7 @@ class UiBridge:
         self.last_text: str | None = None
         self.phase: dict[str, Any] | None = None
         self._dl = {"active": False, "downloaded": 0, "total": 0, "error": None}
+        self.star = StarPrompt()
         self._subscribers: list[queue.Queue[str]] = []
         self._sub_lock = threading.Lock()
 
@@ -157,7 +159,7 @@ class UiBridge:
             "updateNotes": None,
             "seenVersion": self.cfg.get("seen_version", cloud_asr.APP_VERSION),
             "starPrompt": bool(self.cfg.get("star_prompt", True)),
-            "showStar": False,
+            "showStar": self.star.show(enabled=bool(self.cfg.get("star_prompt", True))),
             "phase": self.phase,
             "mode": self.cfg.get("mode", "local"),
             "cloudFallbackToLocal": bool(self.cfg.get("cloud_fallback_to_local", True)),
@@ -261,7 +263,12 @@ class UiBridge:
                 config.ensure_dirs()
                 os.startfile(str(config.LOCALAPPDATA))
                 return None
-            if cmd in ("open_guide", "star_on_github"):
+            if cmd == "star_on_github":
+                self.star.mark_starred()
+                webbrowser.open("https://github.com/gour4v97/remii")
+                self.emit("state-changed", None)
+                return None
+            if cmd == "open_guide":
                 webbrowser.open("https://github.com/gour4v97/remii")
                 return None
             if cmd == "open_key_page":
@@ -283,7 +290,11 @@ class UiBridge:
                     p.unlink()
                 self.emit("state-changed", None)
                 return None
-            if cmd in ("close_star_banner", "start_overlay_move", "finish_overlay_move", "reset_overlay_position", "cancel_local_download"):
+            if cmd == "close_star_banner":
+                self.star.close()
+                self.emit("state-changed", None)
+                return None
+            if cmd in ("start_overlay_move", "finish_overlay_move", "reset_overlay_position", "cancel_local_download"):
                 return None
             raise ValueError(f"Unknown command: {cmd}")
 

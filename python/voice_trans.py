@@ -12,6 +12,7 @@ import pystray
 
 from voicecore import asr, autostart, cloud_asr, config, delivery, history, router
 from voicecore.app import TrayApp, COLORS
+from voicecore.formatting import apply_boost_words, apply_formatting_commands
 from voicecore.overlay import PillOverlay
 from voicecore.tone import apply_tone
 from voicecore.translit import smart_writing, to_roman
@@ -78,14 +79,16 @@ def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, over
         text = _transcribe(pcm, cfg, terms)
         if cfg.get("language", "hinglish") == "hinglish":
             text = to_roman(text)
+        text = apply_formatting_commands(text)
         text = smart_writing(text, cfg.get("writing_mode", "smart"))
-        text = apply_dictionary(text, terms)
+        text = apply_boost_words(text, terms)
         text = apply_tone(text, cfg.get("tone", "formal"))
         if not text.strip():
             raise RuntimeError("Empty transcript.")
 
         if bridge:
             bridge.set_last_transcript(text)
+            bridge.star.record_dictation()
         if cfg.get("voice_browser_commands", False):
             outcome = router.run(text, cfg)
             if outcome.ok:
