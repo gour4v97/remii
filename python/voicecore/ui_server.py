@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
-from voicecore import asr, autostart, cloud_asr, config, history, paths
+from voicecore import asr, autostart, cloud_asr, config, history, paths, updater
 from voicecore.star_prompt import StarPrompt
 
 UI_DIR = paths.resource_dir() / "ui"
@@ -39,6 +39,7 @@ class UiBridge:
         self.lock = threading.Lock()
         self.last_text: str | None = None
         self.phase: dict[str, Any] | None = None
+        self.update_info: dict[str, Any] | None = None
         self._dl = {"active": False, "downloaded": 0, "total": 0, "error": None}
         self.star = StarPrompt()
         self._subscribers: list[queue.Queue[str]] = []
@@ -155,8 +156,8 @@ class UiBridge:
             "hookOk": True,
             "platform": "windows",
             "permissions": None,
-            "updateVersion": None,
-            "updateNotes": None,
+            "updateVersion": self.update_info.get("version") if self.update_info else None,
+            "updateNotes": self.update_info.get("notes") if self.update_info else None,
             "seenVersion": self.cfg.get("seen_version", cloud_asr.APP_VERSION),
             "starPrompt": bool(self.cfg.get("star_prompt", True)),
             "showStar": self.star.show(enabled=bool(self.cfg.get("star_prompt", True))),
@@ -259,6 +260,18 @@ class UiBridge:
                 self.cfg["seen_version"] = cloud_asr.APP_VERSION
                 self._save_cfg()
                 return None
+            if cmd == "check_update":
+                info = updater.check_for_update(force=bool(args.get("force", True)))
+                self.update_info = info
+                self.emit("state-changed", None)
+                return info
+            if cmd == "install_update":
+                info = self.update_info or updater.check_for_update(force=False)
+                if not info:
+                    raise RuntimeError("No update available.")
+                updater.install_update(info.get("asset_url"))
+                threading.Timer(0.25, lambda: os._exit(0)).start()
+                return None
             if cmd == "open_logs":
                 config.ensure_dirs()
                 os.startfile(str(config.LOCALAPPDATA))
@@ -340,6 +353,11 @@ class UiServer:
 
     def start(self) -> str:
         self._thread.start()
+        if not os.environ.get("REMI_NO_UPDATE_CHECK"):
+            def _on_found(info: dict[str, Any]) -> None:
+                self.bridge.update_info = info
+                self.bridge.emit("state-changed", None)
+            updater.start_background_check(_on_found)
         return f"http://127.0.0.1:{self.port}/index.html"
 
     def stop(self) -> None:
