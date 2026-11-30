@@ -1,0 +1,252 @@
+"""Remi (Python port) — voice-controlled browser for Windows.
+
+Press the hotkey, speak a command (English/Hindi/Hinglish), press again.
+Local Whisper → command grammar → Chrome DevTools Protocol → spoken confirmation.
+"""
+import argparse
+import sys
+import threading
+import time
+
+import pystray
+
+from voicecore import asr, autostart, browser, config, history, router, tts
+from voicecore.app import TrayApp, COLORS
+from voicecore.translit import to_roman
+from voicecore.ui_server import UiBridge, UiServer, open_ui_window
+
+APP = "remi-py"
+HOTKEY_DEFAULT = "ctrl+alt+b"
+LETTER, IDLE_COLOR = "R", COLORS["violet"]
+
+_state = {"capturing": None, "busy": False}
+_lock = threading.Lock()
+
+
+def process(pcm: bytes, cfg, tray: TrayApp):
+    started = time.time()
+    try:
+        if len(pcm) < 9600:
+            raise RuntimeError("Recording too short.")
+        if asr.peak_amplitude(pcm) <= 32:
+            raise RuntimeError("Silent recording — is the right mic selected?")
+        text = asr.transcribe_pcm(pcm, cfg["local_model"], "hinglish", cfg)
+        text = to_roman(text).strip()
+        if not text:
+            raise RuntimeError("Empty transcript.")
+        outcome = router.run(text, cfg)
+        history.append(APP, {"transcript": text, "detail": outcome.detail,
+                             "ok": outcome.ok, "ms": int((time.time() - started) * 1000)})
+        tts.say(outcome.spoken if outcome.ok else f"Sorry. {outcome.spoken}", cfg.get("voice_feedback", True))
+        if not outcome.ok:
+            tray.notify("Remi (py)", outcome.spoken, error=True)
+    except Exception as ex:
+        history.append(APP, {"transcript": "", "detail": "error", "ok": False,
+                             "error": str(ex), "ms": int((time.time() - started) * 1000)})
+        tts.say("Sorry, that failed.", cfg.get("voice_feedback", True))
+        tray.notify("Remi (py) failed", str(ex), error=True)
+
+
+def toggle(tray: TrayApp, cfg):
+    with _lock:
+        if _state["busy"]:
+            return
+        if _state["capturing"] is None:
+            try:
+                from voicecore.capture import MicCapture
+                cap = MicCapture()
+                cap.start()
+            except Exception as ex:
+                tray.notify("Microphone", str(ex), error=True)
+                return
+            _state["capturing"] = cap
+            tray.set_state("recording", cfg.get("hotkey", HOTKEY_DEFAULT))
+            return
+        cap = _state["capturing"]
+        _state["capturing"] = None
+        _state["busy"] = True
+    pcm = cap.stop_and_read()
+    _state["busy"] = False
+    tray.set_state("idle", cfg.get("hotkey", HOTKEY_DEFAULT))
+    threading.Thread(target=process, args=(pcm, cfg, tray), daemon=True).start()
+
+
+CATALOG = {"tiny": 75, "base": 142, "small": 487, "medium": 1527,
+           "large-v3-turbo": 1620, "large-v3-turbo-q5_0": 574}
+
+
+def model_cmd(args) -> int:
+    sub = args.payload or "list"
+    if sub == "list":
+        print(f"models dir: {config.LOCALAPPDATA / 'models'} (borrows voice-trans models when present)")
+        for name, mb in sorted(CATALOG.items()):
+            mark = "installed" if config.model_path(name).exists() else "        "
+            print(f"  {name:22} {mark}  ~{mb} MB")
+        return 0
+    if sub == "download-cuda":
+        ok = asr.ensure_cuda()
+        print("CUDA build ready:" , asr.WHISPER_SERVER_CUDA if ok else "unavailable (no NVIDIA GPU or download failed)")
+        return 0 if ok else 1
+    if sub.startswith("download"):
+        name = sub.split()[-1] if " " in sub else (args.payload or "")
+        parts = (args.payload or "").split()
+        name = parts[1] if len(parts) > 1 else parts[0] if parts else ""
+        if name not in CATALOG:
+            print(f"unknown model '{name}'. available: {', '.join(sorted(CATALOG))}")
+            return 1
+        if config.model_path(name).exists():
+            print(f"{name} already installed")
+            return 0
+        url = f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{name}.bin"
+        target = config.LOCALAPPDATA / "models" / f"ggml-{name}.bin"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        print(f"downloading ggml-{name}.bin (~{CATALOG[name]} MB) ...")
+        import urllib.request as _u
+
+        def _prog(blocks, bs, total):
+            done = blocks * bs
+            if total > 0:
+                print(f"\r  {min(100, done * 100 // total):3}%  {done / 1048576:.0f} MB", end="")
+
+        _u.urlretrieve(url, target, reporthook=_prog)
+        print(f"\ninstalled: {target}")
+        return 0
+    if sub in CATALOG:
+        if not config.model_path(sub).exists():
+            print(f"'{sub}' not installed — run: python remi.py model download {sub}")
+            return 1
+        cfg2 = config.load(APP)
+        cfg2["local_model"] = sub
+        config.save(APP, cfg2)
+        print(f"local_model = {sub}  (picked up at the next command)")
+        return 0
+    print("usage: python remi.py model list | model download <name> | model <name>")
+    return 1
+
+
+def say_text(text: str) -> int:
+    cfg = config.load(APP)
+    outcome = router.run(text, cfg)
+    history.append(APP, {"transcript": text, "detail": outcome.detail,
+                         "ok": outcome.ok, "ms": 0})
+    print(f"command : {outcome.ok}")
+    print(f"result  : {outcome.spoken}")
+    print(f"detail  : {outcome.detail}")
+    return 0 if outcome.ok else 2
+
+
+def say_audio(path: str) -> int:
+    import wave
+    import numpy as np
+    cfg = config.load(APP)
+    with wave.open(path, "rb") as w:
+        rate, ch, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
+        raw = w.readframes(w.getnframes())
+    if width != 2:
+        raise RuntimeError("only 16-bit WAV supported")
+    samples = np.frombuffer(raw, dtype=np.int16)
+    if ch > 1:
+        samples = samples.reshape(-1, ch).mean(axis=1).astype(np.int16)
+    if rate != 16000:
+        from voicecore.capture import _resample_16k
+        pcm = _resample_16k(samples.tobytes(), rate)
+    else:
+        pcm = samples.tobytes()
+    text = asr.transcribe_pcm(pcm, cfg["local_model"], "hinglish", cfg)
+    text = to_roman(text).strip()
+    print(f"heard    : {text}")
+    outcome = router.run(text, cfg)
+    history.append(APP, {"transcript": text, "detail": outcome.detail,
+                         "ok": outcome.ok, "ms": 0})
+    print(f"command  : {outcome.ok}")
+    print(f"result   : {outcome.spoken}")
+    print(f"detail   : {outcome.detail}")
+    return 0 if outcome.ok else 2
+
+
+def build_tray(cfg, ui_url: str, bridge: UiBridge) -> TrayApp:
+    hotkey = cfg.get("hotkey") or HOTKEY_DEFAULT
+
+    def toggle_action(icon, item):
+        toggle(tray, cfg)
+
+    def open_settings(icon, item):
+        open_ui_window(ui_url)
+
+    def start_browser(icon, item):
+        exe = browser.find_browser_exe()
+        if not exe:
+            tray.notify("Remi (py)", "No Edge/Chrome found", error=True)
+            return
+        profile = None if cfg.get("browser_profile", "remi") == "default" else str(config.LOCALAPPDATA / "browser-profile")
+        ok = browser.launch(exe, cfg["cdp_port"], profile)
+        tray.notify("Remi (py)", "Browser started with voice control." if ok else "Debug port did not respond.", not ok)
+
+    def toggle_feedback(icon, item):
+        cfg["voice_feedback"] = not cfg.get("voice_feedback", True)
+        config.save(APP, cfg)
+
+    menu = [
+        pystray.MenuItem("Open Remi", open_settings, default=True),
+        pystray.MenuItem("Speak a command", toggle_action),
+        pystray.MenuItem("Start browser (voice control)", start_browser),
+        pystray.MenuItem(lambda item: f"Voice feedback  {'✓' if cfg.get('voice_feedback', True) else ''}",
+                         toggle_feedback),
+    ]
+    tray = TrayApp(APP, hotkey, LETTER, IDLE_COLOR, menu)
+    tray.on_toggle = lambda: toggle(tray, cfg)
+    bridge.on_hotkey_change = tray.set_hotkey
+    return tray
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Remi (Python port) — voice-controlled browser")
+    ap.add_argument("cmd", nargs="?", default="start",
+                    choices=["start", "say", "say-audio", "history", "doctor",
+                             "model", "autostart"])
+    ap.add_argument("payload", nargs="?", help="command text / wav path")
+    ap.add_argument("--ui", action="store_true", help="Open the Remi UI window on start")
+    args = ap.parse_args()
+
+    cfg = config.load(APP)
+    if not cfg.get("hotkey"):
+        cfg["hotkey"] = HOTKEY_DEFAULT
+
+    if args.cmd == "say":
+        if not args.payload:
+            print('usage: remi.py say "open youtube"')
+            return 1
+        return say_text(args.payload)
+    if args.cmd == "say-audio":
+        if not args.payload:
+            print("usage: remi.py say-audio <file.wav>")
+            return 1
+        return say_audio(args.payload)
+    if args.cmd == "history":
+        for e in reversed(history.load(APP, 20)):
+            what = e.get("detail", "") if e.get("ok") else f"ERROR: {e.get('error')}"
+            print(f"{e.get('at', '')[:19]}  {e.get('transcript', '')[:30]:30}  {what[:60]}")
+        return 0
+    if args.cmd == "model":
+        return model_cmd(args)
+    if args.cmd == "autostart":
+        return autostart.handle_cli(APP, __file__, args.payload)
+    if args.cmd == "doctor":
+        print(f"model    : {cfg['local_model']} -> {'found' if config.model_path(cfg['local_model']).exists() else 'MISSING'}")
+        print(f"browser  : {browser.find_browser_exe() or 'NOT FOUND'}")
+        print(f"cdp      : {'up' if browser.is_cdp_up(cfg['cdp_port']) else 'down'} on port {cfg['cdp_port']}")
+        return 0
+
+    asr.prewarm(cfg)
+    bridge = UiBridge(APP, cfg)
+    server = UiServer(bridge)
+    ui_url = server.start()
+    print(f"Remi (Python) — hotkey: {cfg['hotkey']} — UI: {ui_url}")
+    if args.ui:
+        open_ui_window(ui_url)
+    tray = build_tray(cfg, ui_url, bridge)
+    tray.run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
