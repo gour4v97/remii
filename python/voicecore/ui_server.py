@@ -32,14 +32,17 @@ TRIGGER_PRESETS = [
 class UiBridge:
     """Shared state and command dispatcher for the Svelte UI."""
 
-    def __init__(self, app_name: str, cfg: dict[str, Any], on_hotkey_change: Callable[[str], None] | None = None):
+    def __init__(self, app_name: str, cfg: dict[str, Any], on_hotkey_change: Callable[[str], None] | None = None, overlay: Any = None):
         self.app_name = app_name
         self.cfg = cfg
         self.on_hotkey_change = on_hotkey_change
+        self.overlay = overlay
         self.lock = threading.Lock()
         self.last_text: str | None = None
         self.phase: dict[str, Any] | None = None
         self.update_info: dict[str, Any] | None = None
+        self.overlay_moving = False
+        self.last_overlay_move = 0
         self._dl = {"active": False, "downloaded": 0, "total": 0, "error": None}
         self._dl_cancel = threading.Event()
         self.star = StarPrompt()
@@ -145,9 +148,9 @@ class UiBridge:
             "autostart": bool(autostart.autostart_status(self.app_name)),
             "version": cloud_asr.APP_VERSION,
             "autoPaste": bool(self.cfg.get("auto_paste", True)),
-            "overlayPosition": None,
-            "overlayMoving": False,
-            "lastOverlayMove": 0,
+            "overlayPosition": self._overlay_pos(),
+            "overlayMoving": self.overlay_moving,
+            "lastOverlayMove": self.last_overlay_move,
             "boostWords": self._read_boost_words(),
             "tone": self.cfg.get("tone", "formal"),
             "language": self.cfg.get("language", "hinglish"),
@@ -168,6 +171,13 @@ class UiBridge:
             "voiceBrowserCommands": bool(self.cfg.get("voice_browser_commands", False)),
             "local": self._local_ui(),
         }
+
+    def _overlay_pos(self) -> dict[str, float] | None:
+        x = float(self.cfg.get("overlay_x", -1.0))
+        y = float(self.cfg.get("overlay_y", -1.0))
+        if 0.0 <= x <= 1.0 and 0.0 <= y <= 1.0:
+            return {"x": x, "y": y}
+        return None
 
     def _save_cfg(self) -> None:
         config.save(self.app_name, self.cfg)
@@ -311,7 +321,42 @@ class UiBridge:
             if cmd == "cancel_local_download":
                 self._dl_cancel.set()
                 return None
-            if cmd in ("start_overlay_move", "finish_overlay_move", "reset_overlay_position"):
+            if cmd == "start_overlay_move":
+                self.overlay_moving = True
+                self.last_overlay_move += 1
+                if self.overlay:
+                    def _on_save(x: float, y: float) -> None:
+                        with self.lock:
+                            self.cfg["overlay_x"], self.cfg["overlay_y"] = x, y
+                            self.overlay_moving = False
+                            self.last_overlay_move += 1
+                            self._save_cfg()
+                    def _on_cancel() -> None:
+                        with self.lock:
+                            self.overlay_moving = False
+                            self.last_overlay_move += 1
+                            self.emit("state-changed", None)
+                    self.overlay.start_move(_on_save, _on_cancel)
+                self.emit("state-changed", None)
+                return None
+            if cmd == "finish_overlay_move":
+                if args.get("x") is not None and args.get("y") is not None:
+                    self.cfg["overlay_x"] = float(args["x"])
+                    self.cfg["overlay_y"] = float(args["y"])
+                self.overlay_moving = False
+                self.last_overlay_move += 1
+                if self.overlay:
+                    self.overlay.finish_move()
+                self._save_cfg()
+                return None
+            if cmd == "reset_overlay_position":
+                self.cfg["overlay_x"] = -1.0
+                self.cfg["overlay_y"] = -1.0
+                self.overlay_moving = False
+                self.last_overlay_move += 1
+                if self.overlay:
+                    self.overlay.finish_move()
+                self._save_cfg()
                 return None
             raise ValueError(f"Unknown command: {cmd}")
 

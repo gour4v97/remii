@@ -15,7 +15,7 @@ def analysis(script):
         pathex=[ROOT],
         datas=datas,
         hiddenimports=hidden,
-        excludes=["tkinter", "pytest"],
+        excludes=["pytest"],
     )
 
 a_vt = analysis("voice_trans.py")

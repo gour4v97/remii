@@ -33,6 +33,8 @@ DEFAULTS = {
     "voice_feedback": True,
     "auto_launch_browser": True,
     "max_recording_seconds": 120,
+    "overlay_x": -1.0,
+    "overlay_y": -1.0,
 }
 
 
