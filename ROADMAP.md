@@ -19,14 +19,14 @@ Status key: [x] done, [~] done but not yet tested on a real Windows PC, [ ] not 
 - [~] **Installer and packaging**: PyInstaller spec (`python/build/remi-suite.spec`), one-command build (`python/build/build.bat`), Inno Setup installer (`installer/remi-suite.iss`), frozen-aware paths and autostart (`voicecore/paths.py`, `voicecore/autostart.py`, `voicecore/ui_server.py`), icon, tests (`tests/test_packaging.py`). Not yet built on Windows; expect to fix small problems on the first build.
 
 ## Remaining, in the order I would do them
-1. [ ] **Auto-update from GitHub Releases**: check once a day, show "Update available" and the What's new dialog after updating (the UI already has the dialog). Needs the installer from the item above first. Size: medium.
-2. [ ] **Consented Install for local models**: show the model name and download size, ask before downloading, resume a stopped download, "Recommended for this computer" based on GPU. Today models are borrowed from another folder or downloaded by a command. Size: medium.
-3. [ ] **One app instead of two**: merge Voice Trans and Remi Browser into a single tray app with one hotkey setup (VoxFlow is one app). Size: medium.
-4. [ ] **Overlay polish**: drag anywhere, save with a check mark, cancel with a cross, Reset puts it back at the bottom centre. Size: small to medium.
-5. [ ] **Docs and project files**: Windows guide, command reference, SECURITY.md, CONTRIBUTING.md, issue template. Size: small.
-6. [ ] **Code signing and release automation**: GitHub Actions that build the installer and publish a Release. Code signing needs a paid certificate. Size: small to medium.
-7. [ ] **macOS support**: hotkey, audio capture, paste, Keychain, menu-bar app, .dmg. Size: large.
-8. [ ] **Linux support**: systemd user services, terminal interface, Wayland and X11 paste, packages (Fedora, Arch, apt). Size: large.
+1. [x] **Auto-update from GitHub Releases**: check once a day, show "Update available" and the What's new dialog after updating (`voicecore/updater.py`, `tests/test_updater.py`).
+2. [x] **Consented Install for local models**: show the model name and download size, ask before downloading, resume a stopped download, "Recommended for this computer" based on GPU (`voicecore/models.py`, `tests/test_models.py`).
+3. [x] **One app instead of two**: merged Voice Trans and Remi Browser into `remi.py` with `voice_trans.py` compatibility shim (`tests/test_overlay.py`).
+4. [x] **Overlay polish**: drag anywhere, save with a check mark, cancel with a cross, Reset puts it back at the bottom centre (`voicecore/overlay.py`, `tests/test_overlay.py`).
+5. [x] **Docs and project files**: `docs/WINDOWS.md`, `docs/COMMANDS.md`, `SECURITY.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/bug_report.md`.
+6. [~] **Code signing and release automation**: `.github/workflows/release.yml` (runs tests, builds PyInstaller + Inno Setup installer, optional `signtool` if `WINDOWS_CERT_PFX` secret is set).
+7. [~] **macOS support**: Keychain (`keyring`), Cmd+V paste (`delivery.py`), LaunchAgent (`autostart.py`), `.dmg` script (`build_dmg.sh`); not yet tested on a Mac.
+8. [~] **Linux support**: systemd user service (`autostart.py`), Wayland/X11 paste (`delivery.py`), `installer/linux/install.sh`; not yet tested on Linux.
 
 ## Known limits right now
 - Built `.exe` files have no console window, so CLI commands such as `remi.exe say "open youtube"` print nothing; use `py remi.py ...` from the source.

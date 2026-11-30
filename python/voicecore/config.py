@@ -1,11 +1,21 @@
 """Config + paths. Hand-parsed flat TOML (read via tomllib, written flat)."""
 import os
+import sys
 import tomllib
 from pathlib import Path
 
-APPDATA = Path(os.environ["APPDATA"]) / "remi-suite-py"
-LOCALAPPDATA = Path(os.environ["LOCALAPPDATA"]) / "remi-suite-py"
-VT_MODELS = Path(os.environ["LOCALAPPDATA"]) / "voice-trans" / "models"  # borrow from the .NET suite
+if sys.platform == "win32":
+    APPDATA = Path(os.environ["APPDATA"]) / "remi-suite-py"
+    LOCALAPPDATA = Path(os.environ["LOCALAPPDATA"]) / "remi-suite-py"
+    VT_MODELS = Path(os.environ["LOCALAPPDATA"]) / "voice-trans" / "models"  # borrow from the .NET suite
+elif sys.platform == "darwin":
+    APPDATA = Path.home() / "Library" / "Application Support" / "remi-suite-py"
+    LOCALAPPDATA = Path.home() / "Library" / "Caches" / "remi-suite-py"
+    VT_MODELS = APPDATA / "models"
+else:
+    APPDATA = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "remi-suite-py"
+    LOCALAPPDATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "remi-suite-py"
+    VT_MODELS = LOCALAPPDATA / "models"
 BIN_DIR = LOCALAPPDATA / "bin"
 
 

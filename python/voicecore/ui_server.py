@@ -7,6 +7,7 @@ import os
 import queue
 import shutil
 import subprocess
+import sys
 import threading
 import webbrowser
 from http import HTTPStatus
@@ -158,7 +159,7 @@ class UiBridge:
             "trigger": {"key": hotkey, "label": hotkey.title(), "warnings": [], "isDefault": True},
             "triggerPresets": TRIGGER_PRESETS,
             "hookOk": True,
-            "platform": "windows",
+            "platform": "mac" if sys.platform == "darwin" else ("linux" if sys.platform.startswith("linux") else "windows"),
             "permissions": None,
             "updateVersion": self.update_info.get("version") if self.update_info else None,
             "updateNotes": self.update_info.get("notes") if self.update_info else None,
@@ -285,7 +286,12 @@ class UiBridge:
                 return None
             if cmd == "open_logs":
                 config.ensure_dirs()
-                os.startfile(str(config.LOCALAPPDATA))
+                if sys.platform == "win32":
+                    os.startfile(str(config.LOCALAPPDATA))
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", str(config.LOCALAPPDATA)])
+                else:
+                    subprocess.Popen(["xdg-open", str(config.LOCALAPPDATA)])
                 return None
             if cmd == "star_on_github":
                 self.star.mark_starred()
@@ -479,13 +485,25 @@ class UiServer:
 
 def open_ui_window(url: str) -> None:
     """Open the Remi UI in Edge/Chrome app mode (frameless desktop window) or default browser."""
-    for exe in (
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        shutil.which("msedge") or "",
-        shutil.which("chrome") or "",
-    ):
+    if sys.platform == "win32":
+        candidates = (
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            shutil.which("msedge") or "",
+            shutil.which("chrome") or "",
+        )
+    elif sys.platform == "darwin":
+        candidates = (
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        )
+    else:
+        candidates = tuple(
+            shutil.which(b) or ""
+            for b in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge")
+        )
+    for exe in candidates:
         if exe and os.path.exists(exe):
             try:
                 subprocess.Popen([exe, f"--app={url}", "--window-size=860,640"])
