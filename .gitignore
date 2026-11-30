@@ -5,3 +5,6 @@ obj/
 
 ui/node_modules/
 
+installer/Output/
+python/build/remi-suite/
+python/dist/
