@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
-from voicecore import asr, autostart, cloud_asr, config, history, paths, updater
+from voicecore import asr, autostart, cloud_asr, config, history, models, paths, updater
 from voicecore.star_prompt import StarPrompt
 
 UI_DIR = paths.resource_dir() / "ui"
@@ -41,6 +41,7 @@ class UiBridge:
         self.phase: dict[str, Any] | None = None
         self.update_info: dict[str, Any] | None = None
         self._dl = {"active": False, "downloaded": 0, "total": 0, "error": None}
+        self._dl_cancel = threading.Event()
         self.star = StarPrompt()
         self._subscribers: list[queue.Queue[str]] = []
         self._sub_lock = threading.Lock()
@@ -307,34 +308,30 @@ class UiBridge:
                 self.star.close()
                 self.emit("state-changed", None)
                 return None
-            if cmd in ("start_overlay_move", "finish_overlay_move", "reset_overlay_position", "cancel_local_download"):
+            if cmd == "cancel_local_download":
+                self._dl_cancel.set()
+                return None
+            if cmd in ("start_overlay_move", "finish_overlay_move", "reset_overlay_position"):
                 return None
             raise ValueError(f"Unknown command: {cmd}")
 
     def _start_model_download(self, name: str) -> None:
-        import urllib.request as _u
-
+        self._dl_cancel.clear()
         self._dl.update({"active": True, "downloaded": 0, "total": 0, "error": None})
         self.emit("state-changed", None)
 
         def worker() -> None:
-            url = f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{name}.bin"
+            url = models.model_url(name)
             target = config.LOCALAPPDATA / "models" / f"ggml-{name}.bin"
-            tmp = target.with_suffix(".tmp")
             try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-
-                def prog(blocks: int, bs: int, total: int) -> None:
-                    self._dl["downloaded"] = blocks * bs
+                def prog(done: int, total: int) -> None:
+                    self._dl["downloaded"] = done
                     if total > 0:
                         self._dl["total"] = total
 
-                _u.urlretrieve(url, tmp, reporthook=prog)
-                os.replace(tmp, target)
+                models.download_resumable(url, target, on_progress=prog, cancel_event=self._dl_cancel)
             except Exception as ex:
                 self._dl["error"] = str(ex)
-                if tmp.exists():
-                    tmp.unlink()
             finally:
                 self._dl["active"] = False
                 self.emit("state-changed", None)

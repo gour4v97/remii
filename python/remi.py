@@ -10,7 +10,7 @@ import time
 
 import pystray
 
-from voicecore import asr, autostart, browser, config, history, router, tts
+from voicecore import asr, autostart, browser, config, history, models, router, tts
 from voicecore.app import TrayApp, COLORS
 from voicecore.translit import to_roman
 from voicecore.ui_server import UiBridge, UiServer, open_ui_window
@@ -71,44 +71,46 @@ def toggle(tray: TrayApp, cfg):
     threading.Thread(target=process, args=(pcm, cfg, tray), daemon=True).start()
 
 
-CATALOG = {"tiny": 75, "base": 142, "small": 487, "medium": 1527,
-           "large-v3-turbo": 1620, "large-v3-turbo-q5_0": 574}
+CATALOG = models.CATALOG
 
 
 def model_cmd(args) -> int:
     sub = args.payload or "list"
+    rec = models.recommended_model()
     if sub == "list":
         print(f"models dir: {config.LOCALAPPDATA / 'models'} (borrows voice-trans models when present)")
         for name, mb in sorted(CATALOG.items()):
             mark = "installed" if config.model_path(name).exists() else "        "
-            print(f"  {name:22} {mark}  ~{mb} MB")
+            tag = "  (Recommended for this computer)" if name == rec else ""
+            print(f"  {name:22} {mark}  ~{mb} MB{tag}")
         return 0
     if sub == "download-cuda":
         ok = asr.ensure_cuda()
-        print("CUDA build ready:" , asr.WHISPER_SERVER_CUDA if ok else "unavailable (no NVIDIA GPU or download failed)")
+        print("CUDA build ready:", asr.WHISPER_SERVER_CUDA if ok else "unavailable (no NVIDIA GPU or download failed)")
         return 0 if ok else 1
     if sub.startswith("download"):
-        name = sub.split()[-1] if " " in sub else (args.payload or "")
-        parts = (args.payload or "").split()
-        name = parts[1] if len(parts) > 1 else parts[0] if parts else ""
+        parts = [p for p in (args.payload or "").split() if p not in ("-y", "--yes")]
+        auto_yes = "-y" in (args.payload or "") or "--yes" in (args.payload or "")
+        name = parts[1] if len(parts) > 1 else (parts[0] if parts and parts[0] != "download" else rec)
         if name not in CATALOG:
             print(f"unknown model '{name}'. available: {', '.join(sorted(CATALOG))}")
             return 1
         if config.model_path(name).exists():
             print(f"{name} already installed")
             return 0
-        url = f"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{name}.bin"
+        note = " (Recommended for this computer)" if name == rec else ""
+        if not auto_yes and sys.stdin.isatty():
+            ans = input(f"Download ggml-{name}.bin (~{CATALOG[name]} MB){note}? [y/N]: ").strip().lower()
+            if ans not in ("y", "yes"):
+                print("Cancelled.")
+                return 1
         target = config.LOCALAPPDATA / "models" / f"ggml-{name}.bin"
-        target.parent.mkdir(parents=True, exist_ok=True)
         print(f"downloading ggml-{name}.bin (~{CATALOG[name]} MB) ...")
-        import urllib.request as _u
-
-        def _prog(blocks, bs, total):
-            done = blocks * bs
-            if total > 0:
-                print(f"\r  {min(100, done * 100 // total):3}%  {done / 1048576:.0f} MB", end="")
-
-        _u.urlretrieve(url, target, reporthook=_prog)
+        models.download_resumable(
+            models.model_url(name),
+            target,
+            on_progress=lambda d, t: print(f"\r  {min(100, d * 100 // t):3}%  {d / 1048576:.0f} MB", end="") if t else None,
+        )
         print(f"\ninstalled: {target}")
         return 0
     if sub in CATALOG:
