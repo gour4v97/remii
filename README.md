@@ -1,25 +1,21 @@
 # Remi Suite
 
-> **About this project:** Remi Suite is a Python port of the Windows features of [VoxFlow](https://github.com/gour4v97/voxflow). The web UI in `ui/` comes from VoxFlow's Windows app, and the settings, tone, spoken formatting, Hinglish and Groq + Deepgram transcription behaviour are matched to it (see `python/tests/test_voxflow_parity.py`). VoxFlow itself is the full cross-platform app (Rust: Windows, macOS, Linux); Remi Suite is the smaller Windows-only Python version, with extra spoken confirmations and Hindi/Hinglish browser commands.
+> **About this project:** Remi Suite is a Windows-only Python port of [VoxFlow](https://github.com/gour4v97/voxflow). The web UI in `ui/` comes from VoxFlow's Windows app, and the settings, tone, spoken formatting, Hinglish and Groq + Deepgram transcription behaviour are matched to it (see `python/tests/test_voxflow_parity.py`).
 
 See [ROADMAP.md](ROADMAP.md) for what is done and what is still to build.
 
-Two Windows voice apps by **gour4v97**, in pure **Python**, sharing one local voice engine:
+A unified Windows voice dictation and browser-control tray app by **gour4v97**, in pure **Python**:
 
-| App | What it does | Trigger |
-|---|---|---|
-| **Voice Trans** 🎙️ | Push-to-talk dictation — speak, and the transcript is typed into whatever app has focus | `Ctrl+Alt+Space` |
-| **Remi Browser** 🌐 | Voice-controlled browser — 40+ commands in English/Hindi/Hinglish, with spoken confirmations | `Ctrl+Alt+B` |
+- **Dictation** 🎙️ — Hold or double-tap `Ctrl+Alt+Space` (`Esc` to cancel), speak, and the formatted transcript is typed into whatever app has focus.
+- **Voice browser commands** 🌐 — When enabled, matching commands (40+ in English/Hindi/Hinglish) control Edge/Chrome over Chrome DevTools Protocol with spoken confirmations.
 
 ```
-[hotkey] → speak → [hotkey] → 🧠 local Whisper (GPU: ~0.3 s) → 🖥️ typed / browser action → 🔊 spoken confirmation
+[hotkey] → speak → [release / tap] → 🧠 Whisper (GPU: ~0.3 s) → 🖥️ typed / browser action → 🔊 spoken confirmation
 ```
-
-Everything runs locally — your voice never leaves the machine.
 
 ## Performance
 
-- A **persistent whisper.cpp server** loads the model once and stays warm (both apps share it)
+- A **persistent whisper.cpp server** loads the model once and stays warm
 - On NVIDIA GPUs it automatically uses the **CUDA build**: transcription drops from ~30 s (CPU) to **~0.3 s**
 - No NVIDIA GPU? It transparently falls back to the CPU build — still fully offline
 - Cached SAPI TTS engine, so confirmations don't lag either
@@ -30,25 +26,24 @@ Everything runs locally — your voice never leaves the machine.
 py -m pip install -r python/requirements.txt
 ```
 
-The whisper.cpp binaries + CUDA build download themselves into `%LOCALAPPDATA%\remi-suite-py\` on first use, and models are borrowed from an existing `%LOCALAPPDATA%\voice-trans\models` folder (or: `py voice_trans.py model download large-v3-turbo-q5_0`).
+The whisper.cpp binaries + CUDA build download themselves (SHA-256 verified) into `%LOCALAPPDATA%\remi-suite-py\` on first use, or download a model with `py python/remi.py model download large-v3-turbo-q5_0` (or `remi-cli.exe model download large-v3-turbo-q5_0` in the installed app).
 
 ## Run
 
 ```powershell
 cd python
-py voice_trans.py        # dictation tray app    (Ctrl+Alt+Space)
-py remi.py               # browser tray app      (Ctrl+Alt+B)
-
-py voice_trans.py autostart on     # start with Windows
-py remi.py autostart on
+py remi.py --ui             # tray app + settings UI (Ctrl+Alt+Space)
+py remi.py autostart on     # start with Windows
 ```
 
-Full command lists: [`python/README.md`](python/README.md).
+Full command lists: [`python/README.md`](python/README.md) and [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
 ## Repository layout
 
 ```
-python/          the suite (voicecore engine + two apps) — see its README
+python/          Remi Suite (voicecore engine + remi.py + tests + build)
+ui/              Svelte 5 settings UI (built into python/ui/)
+installer/       Inno Setup script for Windows
 testdata/        sample WAVs for say-audio / pipeline testing
 ```
 

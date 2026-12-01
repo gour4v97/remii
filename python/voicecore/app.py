@@ -1,4 +1,5 @@
-"""Shared tray + hotkey runner for the two Python apps."""
+"""Shared tray + hotkey runner for Remi."""
+from concurrent.futures import ThreadPoolExecutor
 import threading
 
 import keyboard
@@ -17,8 +18,15 @@ def make_icon(color, letter) -> Image.Image:
     return img
 
 
+def _parse_hotkey(hotkey: str) -> tuple[list[str], str]:
+    parts = [p.strip().lower() for p in hotkey.split("+") if p.strip()]
+    if not parts:
+        return [], "space"
+    return parts[:-1], parts[-1]
+
+
 class TrayApp:
-    """Hotkey toggle → on_toggle() in a worker thread; tray shows state and menu."""
+    """Hotkey gesture hooks + tray icon state and menu."""
 
     def __init__(self, app: str, hotkey: str, letter: str, idle_color, menu_items):
         self.app = app
@@ -26,12 +34,18 @@ class TrayApp:
         self.idle_color = idle_color
         self._state = "idle"
         self._lock = threading.Lock()
-        self.on_toggle = None  # set by the concrete app
+        self._key_down = False
+        self._hooks: list = []
+        self._dispatch = ThreadPoolExecutor(max_workers=1)
+        self.on_toggle = None
+        self.on_key_press = None
+        self.on_key_release = None
+        self.on_escape = None
         self._icon = pystray.Icon(
             app, make_icon(idle_color, letter),
             f"{app} (Python) — {hotkey} to act",
             menu=pystray.Menu(*menu_items, pystray.MenuItem("Quit", self._quit)))
-        keyboard.add_hotkey(hotkey, self._hotkey_pressed)
+        self._bind_hotkey(hotkey)
 
     def set_state(self, state: str, note: str = ""):
         with self._lock:
@@ -49,16 +63,43 @@ class TrayApp:
         except Exception:
             pass
 
-    def _hotkey_pressed(self):
-        if self.on_toggle:
-            threading.Thread(target=self.on_toggle, daemon=True).start()
+    def _bind_hotkey(self, hotkey: str):
+        for h in self._hooks:
+            try:
+                keyboard.unhook(h)
+            except Exception:
+                pass
+        self._hooks.clear()
+        self._key_down = False
+        mods, trigger = _parse_hotkey(hotkey)
+
+        def on_down(_evt):
+            if self._key_down:
+                return
+            if not all(keyboard.is_pressed(m) for m in mods):
+                return
+            self._key_down = True
+            cb = self.on_key_press or self.on_toggle
+            if cb:
+                self._dispatch.submit(cb)
+
+        def on_up(_evt):
+            if not self._key_down:
+                return
+            self._key_down = False
+            if self.on_key_release:
+                self._dispatch.submit(self.on_key_release)
+
+        def on_esc(_evt):
+            if self.on_escape:
+                self._dispatch.submit(self.on_escape)
+
+        self._hooks.append(keyboard.on_press_key(trigger, on_down))
+        self._hooks.append(keyboard.on_release_key(trigger, on_up))
+        self._hooks.append(keyboard.on_press_key("esc", on_esc))
 
     def set_hotkey(self, new_hotkey: str):
-        try:
-            keyboard.unhook_all_hotkeys()
-        except Exception:
-            pass
-        keyboard.add_hotkey(new_hotkey, self._hotkey_pressed)
+        self._bind_hotkey(new_hotkey)
 
     def _quit(self, icon, item):
         icon.stop()

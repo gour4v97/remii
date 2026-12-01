@@ -4,6 +4,7 @@ obj/
 .vs/
 
 ui/node_modules/
+.venv/
 
 installer/Output/
 python/build/remi-suite/

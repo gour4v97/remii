@@ -1,6 +1,7 @@
 """Daily GitHub Releases update checker and installer launcher."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -55,17 +56,49 @@ def _fetch_latest_release(url: str = RELEASE_API) -> dict[str, Any]:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _pick_installer_url(release: dict[str, Any]) -> str | None:
+def _pick_installer_asset(release: dict[str, Any]) -> tuple[str | None, str | None]:
     assets = release.get("assets") or []
+    chosen = None
     for asset in assets:
         name = str(asset.get("name", "")).lower()
         if name.endswith(".exe") and ("setup" in name or "remi" in name):
-            return asset.get("browser_download_url")
+            chosen = asset
+            break
+    if chosen is None:
+        for asset in assets:
+            name = str(asset.get("name", "")).lower()
+            if name.endswith(".exe"):
+                chosen = asset
+                break
+    if chosen is None:
+        return None, None
+
+    url = chosen.get("browser_download_url")
+    digest = str(chosen.get("digest") or "").strip()
+    if digest.lower().startswith("sha256:"):
+        return url, digest.split(":", 1)[1].strip().lower()
+
+    chosen_name = str(chosen.get("name", "")).lower()
     for asset in assets:
-        name = str(asset.get("name", "")).lower()
-        if name.endswith(".exe"):
-            return asset.get("browser_download_url")
-    return None
+        aname = str(asset.get("name", "")).lower()
+        if aname == f"{chosen_name}.sha256" or aname == "sha256sums.txt":
+            sha_url = asset.get("browser_download_url")
+            if sha_url:
+                try:
+                    req = urllib.request.Request(sha_url, headers={"User-Agent": "remi-suite-py"})
+                    with urllib.request.urlopen(req, timeout=8) as r:
+                        for line in r.read().decode("utf-8").splitlines():
+                            parts = line.strip().split()
+                            if parts and len(parts[0]) == 64:
+                                if len(parts) == 1 or parts[-1].lower().endswith(chosen_name):
+                                    return url, parts[0].lower()
+                except Exception:
+                    pass
+    return url, None
+
+
+def _pick_installer_url(release: dict[str, Any]) -> str | None:
+    return _pick_installer_asset(release)[0]
 
 
 def check_for_update(
@@ -88,10 +121,12 @@ def check_for_update(
     tag = str(release.get("tag_name") or "").lstrip("v")
     update = None
     if tag and is_newer(tag, current_version):
+        asset_url, asset_sha256 = _pick_installer_asset(release)
         update = {
             "version": tag,
             "notes": release.get("body") or None,
-            "asset_url": _pick_installer_url(release),
+            "asset_url": asset_url,
+            "asset_sha256": asset_sha256,
         }
     _write_cache({"last_check": ts, "update": update})
     return update
@@ -113,10 +148,13 @@ def install_update(
     asset_url: str | None,
     downloader: Callable[[str, Path], None] | None = None,
     launcher: Callable[[Path], None] | None = None,
+    expected_sha256: str | None = None,
 ) -> Path:
-    """Download the installer .exe and launch it."""
+    """Download the installer .exe, verify SHA-256, and launch it."""
     if not asset_url:
         raise RuntimeError("No Windows installer asset found in the latest GitHub release.")
+    if not expected_sha256:
+        raise RuntimeError("Missing SHA-256 checksum for update installer.")
     config.ensure_dirs()
     target = config.LOCALAPPDATA / "remi-suite-update.exe"
     tmp = target.with_suffix(".tmp")
@@ -124,6 +162,14 @@ def install_update(
         downloader(asset_url, tmp)
     else:
         urllib.request.urlretrieve(asset_url, tmp)
+    h = hashlib.sha256()
+    with open(tmp, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    actual = h.hexdigest().lower()
+    if actual != expected_sha256.lower():
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"Update installer SHA-256 mismatch: expected {expected_sha256}, got {actual}")
     os.replace(tmp, target)
     if launcher is not None:
         launcher(target)

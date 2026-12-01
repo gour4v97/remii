@@ -1,6 +1,6 @@
 # Remi Suite roadmap: matching VoxFlow
 
-Goal: make Remi Suite (Python, Windows) match [VoxFlow](https://github.com/gour4v97/voxflow) feature by feature, then add macOS and Linux.
+Goal: make Remi Suite (Python, Windows) match [VoxFlow](https://github.com/gour4v97/voxflow) feature by feature on Windows.
 Status key: [x] done, [~] done but not yet tested on a real Windows PC, [ ] not started.
 
 ## Already the same as VoxFlow (before this roadmap)
@@ -25,11 +25,9 @@ Status key: [x] done, [~] done but not yet tested on a real Windows PC, [ ] not 
 4. [x] **Overlay polish**: drag anywhere, save with a check mark, cancel with a cross, Reset puts it back at the bottom centre (`voicecore/overlay.py`, `tests/test_overlay.py`).
 5. [x] **Docs and project files**: `docs/WINDOWS.md`, `docs/COMMANDS.md`, `SECURITY.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/bug_report.md`.
 6. [~] **Code signing and release automation**: `.github/workflows/release.yml` (runs tests, builds PyInstaller + Inno Setup installer, optional `signtool` if `WINDOWS_CERT_PFX` secret is set).
-7. [~] **macOS support**: Keychain (`keyring`), Cmd+V paste (`delivery.py`), LaunchAgent (`autostart.py`), `.dmg` script (`build_dmg.sh`); not yet tested on a Mac.
-8. [~] **Linux support**: systemd user service (`autostart.py`), Wayland/X11 paste (`delivery.py`), `installer/linux/install.sh`; not yet tested on Linux.
 
 ## Known limits right now
-- Built `.exe` files have no console window, so CLI commands such as `remi.exe say "open youtube"` print nothing; use `py remi.py ...` from the source.
-- The installer will not be code-signed, so Windows SmartScreen will warn on first run (VoxFlow has the same limit).
-- whisper.cpp binaries still download on first use.
-- Windows only until items 7 and 8.
+- `remi.exe` has no console window (tray app); use `remi-cli.exe` for CLI subcommands (`say`, `doctor`, `model`, etc.).
+- The installer will not be code-signed until a Windows code-signing certificate is configured, so Windows SmartScreen will warn on first run.
+- whisper.cpp binaries still download on first use (SHA-256 verified).
+- Windows only.

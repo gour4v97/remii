@@ -13,9 +13,13 @@ class MicCapture:
         self._lock = threading.Lock()
         self._stream = None
         self._native_rate = None
+        self._recording = False
 
-    def start(self):
+    def _open_stream(self):
+        if self._stream is not None:
+            return
         try:
+            self._native_rate = None
             self._stream = sd.InputStream(samplerate=16000, channels=1, dtype="int16",
                                           blocksize=0, callback=self._on_data)
             self._stream.start()
@@ -28,21 +32,49 @@ class MicCapture:
                                           blocksize=0, callback=self._on_data)
             self._stream.start()
 
-    def _on_data(self, indata, frames, time_info, status):
-        with self._lock:
-            self._buf.extend(indata.tobytes())
+    def warm(self):
+        """Pre-open the mic stream while discarding audio so start() is instant."""
+        self._open_stream()
 
-    def stop_and_read(self) -> bytes:
-        if self._stream:
-            self._stream.stop()
-            self._stream.close()
-            self._stream = None
+    def start(self):
+        self._open_stream()
         with self._lock:
+            self._buf.clear()
+            self._recording = True
+
+    def _on_data(self, indata, frames, time_info, status):
+        if not self._recording:
+            return
+        with self._lock:
+            if self._recording:
+                self._buf.extend(indata.tobytes())
+
+    def stop_and_read(self, keep_open: bool = False) -> bytes:
+        with self._lock:
+            self._recording = False
             raw = bytes(self._buf)
             self._buf.clear()
+        if not keep_open:
+            self.close()
         if self._native_rate and self._native_rate != 16000:
             raw = _resample_16k(raw, self._native_rate)
         return raw
+
+    def discard(self, keep_open: bool = False):
+        with self._lock:
+            self._recording = False
+            self._buf.clear()
+        if not keep_open:
+            self.close()
+
+    def close(self):
+        if self._stream:
+            try:
+                self._stream.stop()
+                self._stream.close()
+            except Exception:
+                pass
+            self._stream = None
 
 
 def _resample_16k(pcm: bytes, src_rate: int) -> bytes:

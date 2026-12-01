@@ -10,7 +10,7 @@ echo Building Remi Suite %VER% ...
 
 py -m PyInstaller --noconfirm --clean build\remi-suite.spec || goto :fail
 echo.
-echo App folder ready: python\dist\RemiSuite\  (run voice_trans.exe or remi.exe)
+echo App folder ready: python\dist\RemiSuite\  (run remi.exe or remi-cli.exe)
 
 where iscc >nul 2>nul
 if errorlevel 1 (

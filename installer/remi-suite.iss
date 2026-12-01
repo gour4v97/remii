@@ -25,27 +25,23 @@ CloseApplications=yes
 WizardStyle=modern
 
 [Tasks]
-Name: "desktopicon"; Description: "Create desktop shortcuts"; Flags: unchecked
-Name: "autostart_vt"; Description: "Start Voice Trans (dictation) when I sign in"; Flags: unchecked
-Name: "autostart_remi"; Description: "Start Remi Browser when I sign in"; Flags: unchecked
+Name: "desktopicon"; Description: "Create desktop shortcut"; Flags: unchecked
+Name: "autostart_remi"; Description: "Start Remi when I sign in"; Flags: unchecked
 
 [Files]
 Source: "..\python\dist\RemiSuite\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Voice Trans"; Filename: "{app}\voice_trans.exe"
-Name: "{group}\Remi Browser"; Filename: "{app}\remi.exe"
-Name: "{autodesktop}\Voice Trans"; Filename: "{app}\voice_trans.exe"; Tasks: desktopicon
-Name: "{autodesktop}\Remi Browser"; Filename: "{app}\remi.exe"; Tasks: desktopicon
+Name: "{group}\Remi"; Filename: "{app}\remi.exe"
+Name: "{autodesktop}\Remi"; Filename: "{app}\remi.exe"; Tasks: desktopicon
 
 [Registry]
-; Same Run-key entries the apps' own "autostart on" writes (names must match APP in each script).
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "voice-trans-py"; ValueData: """{app}\voice_trans.exe"""; Tasks: autostart_vt; Flags: uninsdeletevalue
+; Same Run-key entry Remi's own "autostart on" writes (name must match APP in remi.py).
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "remi-py"; ValueData: """{app}\remi.exe"""; Tasks: autostart_remi; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\voice_trans.exe"; Description: "Launch Voice Trans"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\remi.exe"; Description: "Launch Remi"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM voice_trans.exe /IM remi.exe"; Flags: runhidden; RunOnceId: "KillRemiSuite"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM remi.exe /IM remi-cli.exe"; Flags: runhidden; RunOnceId: "KillRemiSuite"
