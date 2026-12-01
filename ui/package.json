@@ -10,6 +10,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@astryxdesign/cli": "0.7.17",
+    "@astryxdesign/core": "0.7.17",
     "@tauri-apps/api": "^2.12.4"
   },
   "devDependencies": {

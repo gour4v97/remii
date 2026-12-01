@@ -5,6 +5,7 @@ model warm so dictations take seconds instead of a fresh 20-30 s model load each
 - one shared server per port (both suite apps reuse it); prewarm() starts it at daemon boot
 - if the server can't run, transcription falls back to the one-shot whisper-cli.exe
 """
+import hashlib
 import json
 import re
 import shutil
@@ -20,7 +21,9 @@ from pathlib import Path
 from . import config
 
 WHISPER_ZIP_URL = "https://github.com/ggerganov/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip"
+WHISPER_ZIP_SHA256 = "6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb"
 CUDA_ZIP_URL = "https://github.com/ggerganov/whisper.cpp/releases/download/b5454/whisper-bin-win-cuda-12.4.0-x64.zip"
+CUDA_ZIP_SHA256 = "afef0b881c500958921c3f5523b50e59ee2ec9b6f5cbd25b324c51ed308a957a"
 WHISPER_CLI = config.BIN_DIR / "whisper-cli.exe"
 WHISPER_SERVER = config.BIN_DIR / "whisper-server.exe"          # CPU build
 CUDA_DIR = config.LOCALAPPDATA / "bin-cuda"
@@ -33,6 +36,17 @@ _server_proc: subprocess.Popen | None = None
 _spawned_by_us = False
 
 
+def _verify_sha256(path: Path, expected: str) -> None:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    actual = h.hexdigest().lower()
+    if actual != expected.lower():
+        path.unlink(missing_ok=True)
+        raise RuntimeError(f"SHA-256 mismatch for {path.name}: expected {expected}, got {actual}")
+
+
 def ensure_binaries() -> None:
     with _bin_lock:
         if WHISPER_CLI.exists() and WHISPER_SERVER.exists():
@@ -41,6 +55,7 @@ def ensure_binaries() -> None:
         print(f"downloading whisper.cpp binaries (~2 MB) from {WHISPER_ZIP_URL} …")
         zip_path = config.BIN_DIR / "whisper-bin.zip"
         urllib.request.urlretrieve(WHISPER_ZIP_URL, zip_path)
+        _verify_sha256(zip_path, WHISPER_ZIP_SHA256)
         with zipfile.ZipFile(zip_path) as z:
             for info in z.infolist():
                 if info.is_dir():
@@ -57,7 +72,7 @@ def model_path(name: str) -> Path:
     p = config.model_path(name)
     if not p.exists():
         raise FileNotFoundError(
-            f"model '{name}' not found — get it with: python voice_trans.py model download {name}")
+            f"model '{name}' not found — get it with: remi-cli model download {name}")
     return p
 
 
@@ -92,6 +107,7 @@ def ensure_cuda() -> bool:
     zip_path = CUDA_DIR / "cuda.zip"
     try:
         urllib.request.urlretrieve(CUDA_ZIP_URL, zip_path)
+        _verify_sha256(zip_path, CUDA_ZIP_SHA256)
         with zipfile.ZipFile(zip_path) as z:
             for info in z.infolist():
                 if info.is_dir():
@@ -161,7 +177,7 @@ def shutdown():
 
 # ---------- transcription ----------
 
-def transcribe_pcm(pcm: bytes, model: str, language: str = "hinglish", cfg: dict | None = None) -> str:
+def transcribe_pcm(pcm: bytes, model: str, language: str = "hinglish", cfg: dict | None = None, prompt: str = "") -> str:
     """pcm = 16 kHz mono s16le. Tries the warm server first, falls back to whisper-cli."""
     cfg = cfg or {"asr_port": DEFAULT_ASR_PORT, "local_model": model, "language": language}
     wav_path = config.LOCALAPPDATA / "utterance.wav"
@@ -175,21 +191,27 @@ def transcribe_pcm(pcm: bytes, model: str, language: str = "hinglish", cfg: dict
     port = server_port(cfg)
     if server_up(port) or start_server(cfg):
         try:
-            return _transcribe_server(wav_path, port, language)
+            return _transcribe_server(wav_path, port, language, prompt=prompt)
         except Exception as ex:
             print(f"server transcription failed ({ex}) — falling back to CLI")
 
-    return _transcribe_cli(wav_path, model, language)
+    return _transcribe_cli(wav_path, model, language, prompt=prompt)
 
 
-def _transcribe_server(wav_path: Path, port: int, language: str) -> str:
+def _transcribe_server(wav_path: Path, port: int, language: str, prompt: str = "") -> str:
     boundary = "----remi" + uuid.uuid4().hex
     parts = []
     parts.append(
         f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{wav_path.name}"\r\n'
         f'Content-Type: audio/wav\r\n\r\n'.encode() + wav_path.read_bytes() + b"\r\n")
-    for field, value in (("response-format", "json"), ("temperature", "0.0"),
-                         ("language", {"en": "en", "hi": "hi"}.get(language, "auto"))):
+    fields = [
+        ("response-format", "json"),
+        ("temperature", "0.0"),
+        ("language", {"en": "en", "hi": "hi"}.get(language, "auto")),
+    ]
+    if prompt.strip():
+        fields.append(("prompt", prompt.strip()))
+    for field, value in fields:
         parts.append(
             f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"\r\n\r\n{value}\r\n'.encode())
     parts.append(f"--{boundary}--\r\n".encode())
@@ -203,14 +225,15 @@ def _transcribe_server(wav_path: Path, port: int, language: str) -> str:
     return data.get("text", "").strip()
 
 
-def _transcribe_cli(wav_path: Path, model: str, language: str) -> str:
+def _transcribe_cli(wav_path: Path, model: str, language: str, prompt: str = "") -> str:
     ensure_binaries()
     model_file = model_path(model)
     lang = "en" if language == "en" else "hi" if language == "hi" else "auto"
-    proc = subprocess.run(
-        [str(WHISPER_CLI), "--model", str(model_file), "--file", str(wav_path),
-         "--language", lang, "--no-gpu", "-t", "8"],
-        capture_output=True, timeout=900)
+    cmd = [str(WHISPER_CLI), "--model", str(model_file), "--file", str(wav_path),
+           "--language", lang, "--no-gpu", "-t", "8"]
+    if prompt.strip():
+        cmd.extend(["--prompt", prompt.strip()])
+    proc = subprocess.run(cmd, capture_output=True, timeout=900)
     if proc.returncode != 0:
         raise RuntimeError(f"whisper-cli failed: {proc.stderr.decode(errors='replace')[-300:]}")
     out = []
@@ -222,9 +245,8 @@ def _transcribe_cli(wav_path: Path, model: str, language: str) -> str:
 
 
 def peak_amplitude(pcm: bytes) -> int:
-    peak = 0
-    for i in range(0, len(pcm) - 1, 2):
-        s = pcm[i] | (pcm[i + 1] << 8)
-        a = s if s < 0x8000 else 0x10000 - s
-        peak = max(peak, a)
-    return peak
+    if len(pcm) < 2:
+        return 0
+    import numpy as np
+    samples = np.frombuffer(pcm[:len(pcm) - (len(pcm) % 2)], dtype=np.int16)
+    return int(np.abs(samples.astype(np.int32)).max()) if len(samples) else 0

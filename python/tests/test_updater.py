@@ -47,18 +47,36 @@ class UpdaterTests(unittest.TestCase):
         self.assertIsNone(none_same)
 
     def test_install_update_downloads_and_launches(self) -> None:
+        import hashlib
         launched: list[Path] = []
 
         def fake_dl(url: str, dst: Path) -> None:
             dst.write_bytes(b"MZ")
 
+        good_sha = hashlib.sha256(b"MZ").hexdigest()
         target = updater.install_update(
             "https://example.com/setup.exe",
             downloader=fake_dl,
             launcher=launched.append,
+            expected_sha256=good_sha,
         )
         self.assertTrue(target.exists())
         self.assertEqual(launched, [target])
+
+        with self.assertRaises(RuntimeError):
+            updater.install_update(
+                "https://example.com/setup.exe",
+                downloader=fake_dl,
+                launcher=launched.append,
+                expected_sha256="0" * 64,
+            )
+
+        with self.assertRaises(RuntimeError):
+            updater.install_update(
+                "https://example.com/setup.exe",
+                downloader=fake_dl,
+                launcher=launched.append,
+            )
 
 
 if __name__ == "__main__":

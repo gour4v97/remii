@@ -13,6 +13,7 @@ import time
 from voicecore import asr, autostart, browser, cloud_asr, config, history, models, router, tts
 from voicecore.app import TrayApp, COLORS
 from voicecore.formatting import apply_boost_words, apply_formatting_commands
+from voicecore.gesture import GestureTracker
 from voicecore.overlay import PillOverlay
 from voicecore.tone import apply_tone
 from voicecore.translit import smart_writing, to_roman
@@ -22,8 +23,9 @@ APP = "remi-py"
 HOTKEY_DEFAULT = "ctrl+alt+space"
 LETTER, IDLE_COLOR = "R", COLORS["violet"]
 
-_state = {"capturing": None, "busy": False}
+_state = {"capturing": None, "busy": False, "mic": None, "timer": None}
 _lock = threading.Lock()
+_gesture = GestureTracker()
 
 
 def load_dictionary() -> list[str]:
@@ -53,7 +55,7 @@ def _transcribe(pcm: bytes, cfg: dict, terms: list[str]) -> str:
         except Exception:
             if not cfg.get("cloud_fallback_to_local", True):
                 raise
-    return asr.transcribe_pcm(pcm, cfg["local_model"], lang, cfg)
+    return asr.transcribe_pcm(pcm, cfg["local_model"], lang, cfg, prompt=prompt)
 
 
 def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
@@ -118,32 +120,116 @@ def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, over
         tray.notify("Remi failed", str(ex), error=True)
 
 
-def toggle(tray: TrayApp, cfg, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
-    with _lock:
-        if _state["busy"]:
-            return
-        if _state["capturing"] is None:
-            try:
-                from voicecore.capture import MicCapture
-                cap = MicCapture()
-                cap.start()
-            except Exception as ex:
-                tray.notify("Microphone", str(ex), error=True)
-                return
-            _state["capturing"] = cap
-            tray.set_state("recording", cfg.get("hotkey", HOTKEY_DEFAULT))
-            if bridge:
-                bridge.set_phase("recording")
-            if overlay:
-                overlay.show("recording")
-            return
-        cap = _state["capturing"]
-        _state["capturing"] = None
-        _state["busy"] = True
-    pcm = cap.stop_and_read()
+def _keep_mic_ready(cfg: dict) -> bool:
+    return cfg.get("keep_mic_ready", "while_running") == "while_running"
+
+
+def _get_mic():
+    if _state["mic"] is None:
+        from voicecore.capture import MicCapture
+        _state["mic"] = MicCapture()
+    return _state["mic"]
+
+
+def _cancel_timer() -> None:
+    t = _state.get("timer")
+    if t is not None:
+        t.cancel()
+        _state["timer"] = None
+
+
+def _start_capture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> bool:
+    if _state["busy"] or _state["capturing"] is not None:
+        return False
+    try:
+        cap = _get_mic()
+        cap.start()
+    except Exception as ex:
+        _gesture.state = "idle"
+        tray.notify("Microphone", str(ex), error=True)
+        return False
+    _state["capturing"] = cap
+    max_secs = int(cfg.get("max_recording_seconds", 120) or 0)
+    if max_secs > 0:
+        t = threading.Timer(max_secs, _on_max_duration, args=(tray, cfg, bridge, overlay))
+        t.daemon = True
+        t.start()
+        _state["timer"] = t
+    tray.set_state("recording", cfg.get("hotkey", HOTKEY_DEFAULT))
+    if bridge:
+        bridge.set_phase("recording")
+    if overlay:
+        overlay.show("recording")
+    return True
+
+
+def _stop_and_process(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+    _cancel_timer()
+    cap = _state["capturing"]
+    if cap is None:
+        return
+    _state["capturing"] = None
+    _state["busy"] = True
+    pcm = cap.stop_and_read(keep_open=_keep_mic_ready(cfg))
     _state["busy"] = False
     tray.set_state("idle", cfg.get("hotkey", HOTKEY_DEFAULT))
     threading.Thread(target=process, args=(pcm, cfg, tray, bridge, overlay), daemon=True).start()
+
+
+def _cancel_capture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+    _cancel_timer()
+    cap = _state["capturing"]
+    if cap is None:
+        return
+    _state["capturing"] = None
+    cap.discard(keep_open=_keep_mic_ready(cfg))
+    tray.set_state("idle", cfg.get("hotkey", HOTKEY_DEFAULT))
+    if bridge:
+        bridge.set_phase("idle")
+    if overlay:
+        overlay.show("idle")
+
+
+def _on_max_duration(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+    with _lock:
+        if _state["capturing"] is None:
+            return
+        _gesture.state = "idle"
+        _stop_and_process(tray, cfg, bridge, overlay)
+
+
+def on_press_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+    with _lock:
+        action = _gesture.on_press()
+        if action in ("start", "hands_free"):
+            _start_capture(tray, cfg, bridge, overlay)
+        elif action == "stop":
+            _stop_and_process(tray, cfg, bridge, overlay)
+
+
+def on_release_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+    with _lock:
+        action = _gesture.on_release()
+        if action == "stop":
+            _stop_and_process(tray, cfg, bridge, overlay)
+        elif action == "cancel":
+            _cancel_capture(tray, cfg, bridge, overlay)
+
+
+def on_escape_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+    with _lock:
+        if _gesture.on_escape() == "cancel":
+            _cancel_capture(tray, cfg, bridge, overlay)
+
+
+def toggle(tray: TrayApp, cfg, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
+    with _lock:
+        if _state["capturing"] is None:
+            _gesture.state = "hands_free"
+            _start_capture(tray, cfg, bridge, overlay)
+        else:
+            _gesture.state = "idle"
+            _stop_and_process(tray, cfg, bridge, overlay)
 
 
 CATALOG = models.CATALOG
@@ -185,6 +271,7 @@ def model_cmd(args) -> int:
             models.model_url(name),
             target,
             on_progress=lambda d, t: print(f"\r  {min(100, d * 100 // t):3}%  {d / 1048576:.0f} MB", end="") if t else None,
+            expected_sha256=models.MODEL_SHA256.get(name),
         )
         print(f"\ninstalled: {target}")
         return 0
@@ -291,6 +378,9 @@ def build_tray(cfg, ui_url: str, bridge: UiBridge, overlay: PillOverlay) -> Tray
     ]
     tray = TrayApp(APP, hotkey, LETTER, IDLE_COLOR, menu)
     tray.on_toggle = lambda: toggle(tray, cfg, bridge, overlay)
+    tray.on_key_press = lambda: on_press_gesture(tray, cfg, bridge, overlay)
+    tray.on_key_release = lambda: on_release_gesture(tray, cfg, bridge, overlay)
+    tray.on_escape = lambda: on_escape_gesture(tray, cfg, bridge, overlay)
     bridge.on_hotkey_change = tray.set_hotkey
     return tray
 
@@ -333,6 +423,8 @@ def main():
         return 0
 
     asr.prewarm(cfg)
+    if _keep_mic_ready(cfg):
+        threading.Thread(target=lambda: _get_mic().warm(), daemon=True).start()
     overlay = PillOverlay(cfg=cfg)
     bridge = UiBridge(APP, cfg, overlay=overlay)
     server = UiServer(bridge)

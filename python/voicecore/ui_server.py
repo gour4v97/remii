@@ -281,17 +281,12 @@ class UiBridge:
                 info = self.update_info or updater.check_for_update(force=False)
                 if not info:
                     raise RuntimeError("No update available.")
-                updater.install_update(info.get("asset_url"))
+                updater.install_update(info.get("asset_url"), expected_sha256=info.get("asset_sha256"))
                 threading.Timer(0.25, lambda: os._exit(0)).start()
                 return None
             if cmd == "open_logs":
                 config.ensure_dirs()
-                if sys.platform == "win32":
-                    os.startfile(str(config.LOCALAPPDATA))
-                elif sys.platform == "darwin":
-                    subprocess.Popen(["open", str(config.LOCALAPPDATA)])
-                else:
-                    subprocess.Popen(["xdg-open", str(config.LOCALAPPDATA)])
+                os.startfile(str(config.LOCALAPPDATA))
                 return None
             if cmd == "star_on_github":
                 self.star.mark_starred()
@@ -364,6 +359,8 @@ class UiBridge:
                     self.overlay.finish_move()
                 self._save_cfg()
                 return None
+            if cmd in ("drag_overlay", "overlay_layout", "overlay_layout_drawn", "open_permission_settings"):
+                return None
             raise ValueError(f"Unknown command: {cmd}")
 
     def _start_model_download(self, name: str) -> None:
@@ -380,7 +377,13 @@ class UiBridge:
                     if total > 0:
                         self._dl["total"] = total
 
-                models.download_resumable(url, target, on_progress=prog, cancel_event=self._dl_cancel)
+                models.download_resumable(
+                    url,
+                    target,
+                    on_progress=prog,
+                    cancel_event=self._dl_cancel,
+                    expected_sha256=models.MODEL_SHA256.get(name),
+                )
             except Exception as ex:
                 self._dl["error"] = str(ex)
             finally:

@@ -1,8 +1,8 @@
-# Remi Suite — Python port
+# Remi Suite — Python
 
-Both apps in pure Python: **Voice Trans** (dictation) and **Remi** (voice-controlled browser). Same features and hotkeys as the .NET originals; transcription runs through the shared **whisper.cpp CLI** (`whisper-cli.exe`, auto-downloaded on first use) so the ggml models are shared with the rest of the suite — nothing is downloaded twice.
+Unified Windows voice dictation and browser-control tray app in pure Python. Transcription runs locally through **whisper.cpp** (`whisper-server.exe` / `whisper-cli.exe`, auto-downloaded and SHA-256 verified on first use) or via Groq + Deepgram cloud ASR.
 
-By **gour4v97**. Everything runs locally.
+By **gour4v97**.
 
 ## Setup
 
@@ -10,26 +10,20 @@ By **gour4v97**. Everything runs locally.
 py -m pip install -r requirements.txt
 ```
 
-That's it — the whisper.cpp CLI bootstraps itself into `%LOCALAPPDATA%\remi-suite-py\bin` on first transcription, and models are borrowed from `%LOCALAPPDATA%\voice-trans\models` (or download via the .NET suite's `model download`).
-
 ## Run
 
 ```powershell
-# dictation (tray icon, Ctrl+Alt+Space)
-python voice_trans.py
+# tray app (Ctrl+Alt+Space: hold-to-talk, double-tap hands-free, Esc to cancel)
+python remi.py --ui
 
-# browser control (tray icon, Ctrl+Alt+B)
-python remi.py
-
-# CLI helpers
+# CLI helpers (use remi-cli.exe in the installed app)
 python remi.py say "open youtube"
 python remi.py say-audio somefile.wav
 python remi.py history
 python remi.py doctor
-python voice_trans.py history
+python remi.py model list
+python remi.py autostart on
 ```
-
-> **Important:** the Python and .NET versions register the same hotkeys. Run one suite at a time (`voice-trans stop` + `remi stop` for the .NET daemons first), or change the hotkey in `%APPDATA%\remi-suite-py\*.toml`.
 
 ## What you can say (browser)
 
@@ -49,19 +43,19 @@ python voice_trans.py history
 
 ## Performance
 
-- One **whisper.cpp server** stays warm per suite (default port 9177) — model loads once, not per command
+- One **whisper.cpp server** stays warm (default port 9177) — model loads once, not per command
 - On NVIDIA machines the **CUDA build** (`py remi.py model download-cuda`, also automatic) takes transcription from ~30 s to **~0.3 s**
-- whisper-cli.exe remains as an automatic fallback
+- `whisper-cli.exe` remains as an automatic fallback
 - TTS uses a cached engine so confirmations are instant
 
 ## Layout
 
 ```
-voicecore/        shared engine: config, capture (sounddevice), ASR (whisper-cli),
-                  Devanagari→Roman transliteration, smart writing, delivery
-                  (SendInput/clipboard via ctypes), CDP client, command router, history
-voice_trans.py    dictation app
-remi.py           browser controller app
+voicecore/        shared engine: config, capture (sounddevice), ASR (whisper.cpp),
+                  cloud ASR (Groq/Deepgram), gesture state machine, formatting,
+                  Devanagari→Roman transliteration, delivery (SendInput/clipboard),
+                  CDP client, command router, history, UI server
+remi.py           unified tray + CLI entrypoint
 ```
 
 ## Notes
