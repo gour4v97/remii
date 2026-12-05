@@ -82,8 +82,8 @@
 <aside class="brand">
   <Logo size={44} />
   <header>
-    <h1>Set up Remi</h1>
-    <p class="muted">Remi needs two free API keys: one from Groq, one from Deepgram.</p>
+    <h1>Set up Remii</h1>
+    <p class="muted">Remii needs two free API keys: one from Groq, one from Deepgram.</p>
   </header>
   <ol class="outline">
     {#each PROVIDERS as p, i (p.id)}
@@ -152,7 +152,7 @@
   {#if !done}
     <label class="card login" for="start-at-login">
       <span class="login-text">
-        <span>Start Remi when I sign in</span>
+        <span>Start Remii when I sign in</span>
         <span class="hint">So it's ready after every restart.</span>
       </span>
       <span class="switch">

@@ -41,7 +41,7 @@
     autocomplete="off"
     aria-labelledby="words-title"
     aria-describedby="words-hint"
-    placeholder={'Remi\nDeepgram'}
+    placeholder={'Remii\nDeepgram'}
     bind:value={ui.wordsDraft}
     oninput={() => (status = '')}
     disabled={busy}

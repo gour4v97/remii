@@ -30,14 +30,14 @@
       return {
         tone: 'failure',
         title: 'Allow Input Monitoring',
-        detail: "The Trigger Key isn't working yet. Turn on Remi in System Settings → Privacy & Security → Input Monitoring.",
+        detail: "The Trigger Key isn't working yet. Turn on Remii in System Settings → Privacy & Security → Input Monitoring.",
       };
     }
     if (!ui.app.hookOk) {
       return {
         tone: 'failure',
-        title: 'Remi needs a restart',
-        detail: "The Trigger Key isn't working. Quit Remi from the tray and open it again.",
+        title: 'Remii needs a restart',
+        detail: "The Trigger Key isn't working. Quit Remii from the tray and open it again.",
       };
     }
     switch (ui.phase) {
@@ -54,7 +54,7 @@
     }
   });
 
-  // Windows only: how Remi transcribes, and for Local which tier on which
+  // Windows only: how Remii transcribes, and for Local which tier on which
   // device.
   const transcription = $derived.by(() => {
     const local = ui.app.local;

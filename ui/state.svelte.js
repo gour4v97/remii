@@ -106,7 +106,7 @@ export async function chooseMicReady(mode) {
           // Applied for this run, but the settings file kept the old choice.
           ui.micError = choice.saved
             ? ''
-            : "Changed for now, but Remi couldn't save it, so it may change back after a restart.";
+            : "Changed for now, but Remii couldn't save it, so it may change back after a restart.";
         } catch (e) {
           ui.micError = 'Could not change the Microphone setting.';
         }
@@ -172,17 +172,17 @@ export function missingPermissions() {
     !p.inputMonitoring && {
       pane: 'inputMonitoring',
       name: 'Input Monitoring',
-      why: 'So Remi hears the Trigger Key.',
+      why: 'So Remii hears the Trigger Key.',
     },
     !p.accessibility && {
       pane: 'accessibility',
       name: 'Accessibility',
-      why: 'So Remi can paste. Without it the Transcript is only copied.',
+      why: 'So Remii can paste. Without it the Transcript is only copied.',
     },
     p.microphone === 'denied' && {
       pane: 'microphone',
       name: 'Microphone',
-      why: 'So Remi can record you.',
+      why: 'So Remii can record you.',
     },
   ].filter(Boolean);
 }

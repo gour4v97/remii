@@ -4,7 +4,7 @@
     "date": "2026-11-21",
     "items": [
       { "kind": "new", "text": "Local mode: transcribe on this PC, with no keys or internet. Turn it on in Dictation.", "platforms": ["windows"] },
-      { "kind": "improved", "text": "Dictation now starts the moment you press: Remi keeps the microphone on. Change it in Dictation, then Microphone.", "platforms": ["windows"] }
+      { "kind": "improved", "text": "Dictation now starts the moment you press: Remii keeps the microphone on. Change it in Dictation, then Microphone.", "platforms": ["windows"] }
     ]
   },
   {
@@ -22,7 +22,7 @@
     "date": "2026-11-13",
     "items": [
       { "kind": "new", "text": "Settings moved into a sidebar, with a page each for Dictation, Words, API keys and General." },
-      { "kind": "new", "text": "After an update, Remi shows what changed, and What's new lists every release." },
+      { "kind": "new", "text": "After an update, Remii shows what changed, and What's new lists every release." },
       { "kind": "improved", "text": "When an update is ready, the banner can show what it brings before you restart." },
       { "kind": "improved", "text": "The window opens compact, and you can now resize it or make it full screen." }
     ]
@@ -31,15 +31,15 @@
     "version": "0.77.0",
     "date": "2026-11-11",
     "items": [
-      { "kind": "new", "text": "After steady use, Remi may ask for a GitHub star. The Star prompt switch turns this off." },
-      { "kind": "new", "text": "A Support card in Settings lets you star Remi on GitHub any time." }
+      { "kind": "new", "text": "After steady use, Remii may ask for a GitHub star. The Star prompt switch turns this off." },
+      { "kind": "new", "text": "A Support card in Settings lets you star Remii on GitHub any time." }
     ]
   },
   {
     "version": "0.75.0",
     "date": "2026-11-11",
     "items": [
-      { "kind": "new", "text": "Remi now runs on Macs with Apple Silicon and macOS 13 or later.", "platforms": ["mac"] }
+      { "kind": "new", "text": "Remii now runs on Macs with Apple Silicon and macOS 13 or later.", "platforms": ["mac"] }
     ]
   },
   {
@@ -105,14 +105,14 @@
     "version": "0.67.0",
     "date": "2026-11-03",
     "items": [
-      { "kind": "new", "text": "Say \"new line\" or \"new paragraph\", punctuation marks, quotes or first/second lists, and Remi formats them.", "platforms": ["windows"] }
+      { "kind": "new", "text": "Say \"new line\" or \"new paragraph\", punctuation marks, quotes or first/second lists, and Remii formats them.", "platforms": ["windows"] }
     ]
   },
   {
     "version": "0.66.0",
     "date": "2026-11-03",
     "items": [
-      { "kind": "new", "text": "First release of Remi for Windows: hold Ctrl+Win, speak, and your words are pasted where you type.", "platforms": ["windows"] }
+      { "kind": "new", "text": "First release of Remii for Windows: hold Ctrl+Win, speak, and your words are pasted where you type.", "platforms": ["windows"] }
     ]
   }
 ]

@@ -61,7 +61,7 @@
   <ToggleRow
     id="autostart"
     label="Start at login"
-    hint="So Remi is ready after every restart."
+    hint="So Remii is ready after every restart."
     checked={ui.app.autostart}
     busy={autostartBusy}
     onchange={toggleAutostart}
@@ -77,10 +77,10 @@
   <ErrorLine message={errors.system} />
 </div>
 
-<h2 class="group-label" id="support-title">Support Remi</h2>
+<h2 class="group-label" id="support-title">Support Remii</h2>
 <section class="group" aria-labelledby="support-title">
   <div class="row">
-    <span class="row-text">Remi is free and built by one student. A star helps others find it.</span>
+    <span class="row-text">Remii is free and built by one student. A star helps others find it.</span>
     <button type="button" class="pill" onclick={star}>Star on GitHub</button>
   </div>
   <ErrorLine message={errors.support} />

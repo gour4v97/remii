@@ -9,7 +9,7 @@ py -m pip install -r python/requirements.txt
 From the repository root:
 ```powershell
 $env:PYTHONPATH = "python"
-$env:REMI_NO_UPDATE_CHECK = "1"
+$env:REMII_NO_UPDATE_CHECK = "1"
 py -m unittest discover -s python/tests -v
 ```
 

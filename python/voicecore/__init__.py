@@ -1,1 +1,1 @@
-"""Shared voice engine for the Remi suite Python ports (Voice Trans + Remi browser)."""
+"""Shared voice engine for the Remii suite Python ports (Voice Trans + Remii browser)."""

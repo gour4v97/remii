@@ -1,6 +1,6 @@
-# Remi Suite
+# Remii Suite
 
-> **About this project:** Remi Suite is a Python port of [VoxFlow](https://github.com/gour4v97/voxflow), built for Windows first. The web UI in `ui/` comes from VoxFlow's Windows app, and the settings, tone, spoken formatting, Hinglish and Groq + Deepgram transcription behaviour are matched to it (see `python/tests/test_voxflow_parity.py`). Early macOS and Linux support is in the code (Keychain, Cmd+V paste, LaunchAgent, systemd service, install script) but untested.
+> **About this project:** Remii Suite is a Python port of [VoxFlow](https://github.com/gour4v97/voxflow), built for Windows first. The web UI in `ui/` comes from VoxFlow's Windows app, and the settings, tone, spoken formatting, Hinglish and Groq + Deepgram transcription behaviour are matched to it (see `python/tests/test_voxflow_parity.py`). Early macOS and Linux support is in the code (Keychain, Cmd+V paste, LaunchAgent, systemd service, install script) but untested.
 
 See [ROADMAP.md](ROADMAP.md) for what is done and what is still to build.
 
@@ -33,14 +33,14 @@ Get the installer from [the latest release](https://github.com/gour4v97/remii/re
 py -m pip install -r python/requirements.txt
 ```
 
-The whisper.cpp binaries + CUDA build download themselves (SHA-256 verified) into `%LOCALAPPDATA%\remi-suite-py\` on first use, or download a model with `py python/remi.py model download large-v3-turbo-q5_0` (or `remi-cli.exe model download large-v3-turbo-q5_0` in the installed app).
+The whisper.cpp binaries + CUDA build download themselves (SHA-256 verified) into `%LOCALAPPDATA%\remii-suite-py\` on first use, or download a model with `py python/remii.py model download large-v3-turbo-q5_0` (or `remii-cli.exe model download large-v3-turbo-q5_0` in the installed app).
 
 ## Run
 
 ```powershell
 cd python
-py remi.py --ui             # tray app + settings UI (Ctrl+Alt+Space)
-py remi.py autostart on     # start with Windows
+py remii.py --ui             # tray app + settings UI (Ctrl+Alt+Space)
+py remii.py autostart on     # start with Windows
 ```
 
 Full command lists: [`python/README.md`](python/README.md) and [`docs/WINDOWS.md`](docs/WINDOWS.md).
@@ -48,7 +48,7 @@ Full command lists: [`python/README.md`](python/README.md) and [`docs/WINDOWS.md
 ## Repository layout
 
 ```
-python/          Remi Suite (voicecore engine + remi.py + tests + build)
+python/          Remii Suite (voicecore engine + remii.py + tests + build)
 ui/              Svelte 5 settings UI (built into python/ui/)
 installer/       Inno Setup script for Windows
 docs/            Windows guide, command reference, security notes

@@ -11,7 +11,7 @@ import { createDrag } from './drag.js';
 import { startsDrag } from './press.js';
 import { startingAlpha } from './starting.js';
 
-// Motion from the Linux overlay (remi-overlay.rs), on the pill's thin
+// Motion from the Linux overlay (remii-overlay.rs), on the pill's thin
 // sound bars: 26 white 2 px lines, 2 px apart, so the row reads as a fine
 // waveform. The move pill's narrower meter draws as many as fit.
 const BARS = 26;

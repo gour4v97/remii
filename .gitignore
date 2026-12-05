@@ -7,5 +7,5 @@ ui/node_modules/
 .venv/
 
 installer/Output/
-python/build/remi-suite/
+python/build/remii-suite/
 python/dist/

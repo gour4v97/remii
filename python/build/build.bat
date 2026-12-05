@@ -1,16 +1,16 @@
 @echo off
-REM Build the Remi Suite installer. Run from anywhere:  python\build\build.bat
+REM Build the Remii Suite installer. Run from anywhere:  python\build\build.bat
 REM Needs: Python 3.11+ (py launcher) and, for the installer, Inno Setup 6 (iscc.exe).
 setlocal
 cd /d "%~dp0\.."
 
 py -m pip install -r requirements.txt pyinstaller || goto :fail
 for /f %%v in ('py -c "from voicecore.cloud_asr import APP_VERSION; print(APP_VERSION)"') do set VER=%%v
-echo Building Remi Suite %VER% ...
+echo Building Remii Suite %VER% ...
 
-py -m PyInstaller --noconfirm --clean build\remi-suite.spec || goto :fail
+py -m PyInstaller --noconfirm --clean build\remii-suite.spec || goto :fail
 echo.
-echo App folder ready: python\dist\RemiSuite\  (run remi.exe or remi-cli.exe)
+echo App folder ready: python\dist\RemiiSuite\  (run remii.exe or remii-cli.exe)
 
 where iscc >nul 2>nul
 if errorlevel 1 (
@@ -20,9 +20,9 @@ if not defined ISCC (
   echo Inno Setup 6 not found - skipping the installer. Install it from https://jrsoftware.org/isinfo.php
   goto :eof
 )
-%ISCC% /DAppVersion=%VER% ..\installer\remi-suite.iss || goto :fail
+%ISCC% /DAppVersion=%VER% ..\installer\remii-suite.iss || goto :fail
 echo.
-echo Installer ready: installer\Output\RemiSuite-Setup-%VER%.exe
+echo Installer ready: installer\Output\RemiiSuite-Setup-%VER%.exe
 goto :eof
 
 :fail

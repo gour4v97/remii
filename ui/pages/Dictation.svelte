@@ -68,7 +68,7 @@
       mode: 'while_running',
       name: 'Always on',
       badge: 'Fastest',
-      body: 'Starts the instant you press. Windows shows the mic icon while Remi runs.',
+      body: 'Starts the instant you press. Windows shows the mic icon while Remii runs.',
     },
     {
       mode: 'for_five_minutes',
@@ -174,7 +174,7 @@
     try {
       ui.app.mode = await invoke('set_mode', { mode });
     } catch (e) {
-      errors.mode = typeof e === 'string' ? e : 'Could not change how Remi transcribes.';
+      errors.mode = typeof e === 'string' ? e : 'Could not change how Remii transcribes.';
     } finally {
       modeBusy = false;
     }
@@ -543,7 +543,7 @@
       </div>
     </div>
     {#if !local.available}
-      <p class="hint">Local mode isn't available in this build of Remi.</p>
+      <p class="hint">Local mode isn't available in this build of Remii.</p>
     {:else}
       <div class="block">
         <div class="row">

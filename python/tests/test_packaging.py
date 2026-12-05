@@ -44,16 +44,16 @@ class AutostartTests(unittest.TestCase):
 
     def test_frozen_autostart_points_at_the_exe_only(self):
         with mock.patch.object(sys, "frozen", True, create=True), \
-                mock.patch.object(sys, "executable", "/opt/RemiSuite/remi.exe"):
-            val = self.autostart._value_for("/ignored/remi.py")
-        self.assertTrue(val.startswith('"') and val.endswith('remi.exe"'))
-        self.assertNotIn("remi.py", val)
+                mock.patch.object(sys, "executable", "/opt/RemiiSuite/remii.exe"):
+            val = self.autostart._value_for("/ignored/remii.py")
+        self.assertTrue(val.startswith('"') and val.endswith('remii.exe"'))
+        self.assertNotIn("remii.py", val)
 
     def test_source_autostart_uses_pythonw_and_script(self):
         with mock.patch.object(sys, "executable", "/py/python.exe"):
-            val = self.autostart._value_for("/x/remi.py")
+            val = self.autostart._value_for("/x/remii.py")
         self.assertIn("pythonw.exe", val)
-        self.assertIn("remi.py", val)
+        self.assertIn("remii.py", val)
 
 
 if __name__ == "__main__":

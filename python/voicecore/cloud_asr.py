@@ -1,4 +1,4 @@
-"""Cloud ASR (Groq Whisper + Deepgram) and API key management for Remi."""
+"""Cloud ASR (Groq Whisper + Deepgram) and API key management for Remii."""
 from __future__ import annotations
 
 import io
@@ -27,10 +27,10 @@ def validate_key(provider: str, key: str) -> tuple[bool, str]:
         return False, "Key is empty."
     if provider == "groq":
         url = "https://api.groq.com/openai/v1/models"
-        headers = {"Authorization": f"Bearer {key}", "User-Agent": f"Remi/{APP_VERSION}"}
+        headers = {"Authorization": f"Bearer {key}", "User-Agent": f"Remii/{APP_VERSION}"}
     elif provider == "deepgram":
         url = "https://api.deepgram.com/v1/projects"
-        headers = {"Authorization": f"Token {key}", "User-Agent": f"Remi/{APP_VERSION}"}
+        headers = {"Authorization": f"Token {key}", "User-Agent": f"Remii/{APP_VERSION}"}
     else:
         return False, f"Unknown provider: {provider}"
 
@@ -87,7 +87,7 @@ def transcribe_groq(pcm: bytes, key: str, language: str = "en", prompt: str = ""
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": f"multipart/form-data; boundary={boundary}",
-            "User-Agent": f"Remi/{APP_VERSION}",
+            "User-Agent": f"Remii/{APP_VERSION}",
         },
         method="POST",
     )
@@ -106,7 +106,7 @@ def transcribe_deepgram(pcm: bytes, key: str, language: str = "en") -> str:
         headers={
             "Authorization": f"Token {key}",
             "Content-Type": "audio/wav",
-            "User-Agent": f"Remi/{APP_VERSION}",
+            "User-Agent": f"Remii/{APP_VERSION}",
         },
         method="POST",
     )
@@ -152,7 +152,7 @@ def reconcile_transcripts(groq_text: str, deepgram_text: str, groq_key: str | No
         headers={
             "Authorization": f"Bearer {groq_key}",
             "Content-Type": "application/json",
-            "User-Agent": f"Remi/{APP_VERSION}",
+            "User-Agent": f"Remii/{APP_VERSION}",
         },
         method="POST",
     )

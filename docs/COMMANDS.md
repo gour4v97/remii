@@ -1,9 +1,9 @@
 # Command Reference
 
-## CLI Commands (`py remi.py <cmd>`)
+## CLI Commands (`py remii.py <cmd>`)
 | Command | Description |
 |---|---|
-| `start` (default) | Start the Remi tray app (`--ui` opens the settings window) |
+| `start` (default) | Start the Remii tray app (`--ui` opens the settings window) |
 | `say "<text>"` | Run a browser voice command from text |
 | `say-audio <file.wav>` | Transcribe a 16-bit WAV and run it as a browser command |
 | `history` | Show the last 20 transcripts/commands |

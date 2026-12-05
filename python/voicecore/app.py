@@ -1,4 +1,4 @@
-"""Shared tray + hotkey runner for Remi."""
+"""Shared tray + hotkey runner for Remii."""
 from concurrent.futures import ThreadPoolExecutor
 import threading
 

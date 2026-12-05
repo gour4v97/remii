@@ -1,4 +1,4 @@
-"""Local HTTP + SSE server bridging Remi's Svelte UI to Python voicecore."""
+"""Local HTTP + SSE server bridging Remii's Svelte UI to Python voicecore."""
 from __future__ import annotations
 
 import json
@@ -77,7 +77,7 @@ class UiBridge:
     def _read_boost_words(self) -> list[str]:
         p = self._dict_path()
         if not p.exists():
-            return ["Remi"]
+            return ["Remii"]
         out: list[str] = []
         for line in p.read_text(encoding="utf-8").splitlines():
             s = line.strip()
@@ -210,7 +210,7 @@ class UiBridge:
                 return res
             if cmd == "set_autostart":
                 enabled = bool(args.get("enabled", False))
-                script = Path(__file__).resolve().parent.parent / ("remi.py" if "remi" in self.app_name else "voice_trans.py")
+                script = Path(__file__).resolve().parent.parent / ("remii.py" if "remii" in self.app_name else "voice_trans.py")
                 autostart.set_autostart(self.app_name, str(script), enabled)
                 return bool(autostart.autostart_status(self.app_name))
             if cmd == "set_auto_paste":
@@ -404,7 +404,7 @@ class UiServer:
 
     def start(self) -> str:
         self._thread.start()
-        if not os.environ.get("REMI_NO_UPDATE_CHECK"):
+        if not os.environ.get("REMII_NO_UPDATE_CHECK"):
             def _on_found(info: dict[str, Any]) -> None:
                 self.bridge.update_info = info
                 self.bridge.emit("state-changed", None)
@@ -487,7 +487,7 @@ class UiServer:
 
 
 def open_ui_window(url: str) -> None:
-    """Open the Remi UI in Edge/Chrome app mode (frameless desktop window) or default browser."""
+    """Open the Remii UI in Edge/Chrome app mode (frameless desktop window) or default browser."""
     if sys.platform == "win32":
         candidates = (
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",

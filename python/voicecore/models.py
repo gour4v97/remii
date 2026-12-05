@@ -54,7 +54,7 @@ def download_resumable(
     part = target.with_suffix(target.suffix + ".part")
     offset = part.stat().st_size if part.exists() else 0
 
-    req = urllib.request.Request(url, headers={"User-Agent": "remi-suite-py"})
+    req = urllib.request.Request(url, headers={"User-Agent": "remii-suite-py"})
     if offset > 0:
         req.add_header("Range", f"bytes={offset}-")
 

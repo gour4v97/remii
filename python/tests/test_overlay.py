@@ -1,4 +1,4 @@
-"""Tests for overlay geometry/move/reset and unified remi/voice_trans entry."""
+"""Tests for overlay geometry/move/reset and unified remii/voice_trans entry."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,8 +27,8 @@ class OverlayAndAppTests(unittest.TestCase):
         self.assertEqual(overlay.compute_geometry(1920, 1080, 200, 40, 1.0, 1.0), (1720, 1040))
 
     def test_overlay_move_and_reset_ipc(self) -> None:
-        cfg = config.load("remi-py")
-        bridge = UiBridge("remi-py", cfg)
+        cfg = config.load("remii-py")
+        bridge = UiBridge("remii-py", cfg)
         self.assertIsNone(bridge.get_state()["overlayPosition"])
 
         bridge.handle("start_overlay_move", {})
@@ -42,7 +42,7 @@ class OverlayAndAppTests(unittest.TestCase):
         bridge.handle("reset_overlay_position", {})
         self.assertIsNone(bridge.get_state()["overlayPosition"])
 
-    def test_voice_trans_delegates_to_remi(self) -> None:
+    def test_voice_trans_delegates_to_remii(self) -> None:
         import sys
         import types
         stubs = []
@@ -53,9 +53,9 @@ class OverlayAndAppTests(unittest.TestCase):
         if not hasattr(sys.modules["PIL.Image"], "Image"):
             sys.modules["PIL.Image"].Image = object
         try:
-            import remi
+            import remii
             import voice_trans
-            self.assertIs(voice_trans.main, remi.main)
+            self.assertIs(voice_trans.main, remii.main)
         finally:
             for mod in stubs:
                 sys.modules.pop(mod, None)

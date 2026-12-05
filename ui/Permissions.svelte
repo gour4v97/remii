@@ -1,5 +1,5 @@
 <script>
-  // macOS only: the privacy permissions Remi still needs, each with a button
+  // macOS only: the privacy permissions Remii still needs, each with a button
   // that asks for it and opens its pane of System Settings. The window
   // rereads them when it comes back to the front.
   import { invoke } from '@tauri-apps/api/core';
@@ -21,8 +21,8 @@
 
 {#if missing.length}
   <section class="card permissions" aria-labelledby="permissions-title">
-    <h2 id="permissions-title">Allow Remi in System Settings</h2>
-    <p class="hint">Privacy &amp; Security → turn on Remi in each list below.</p>
+    <h2 id="permissions-title">Allow Remii in System Settings</h2>
+    <p class="hint">Privacy &amp; Security → turn on Remii in each list below.</p>
     <ul>
       {#each missing as item (item.pane)}
         <li>

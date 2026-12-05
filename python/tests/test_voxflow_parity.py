@@ -24,7 +24,7 @@ class ParityTests(unittest.TestCase):
         self.assertEqual(apply_tone("By the way, we are ready.", "formal"), "By the way, we are ready.")
         self.assertEqual(to_roman("नमस्ते।"), "namaste.")
         self.assertEqual(apply_formatting_commands("hello new line bullet point world"), "hello\n\n- world")
-        self.assertEqual(apply_boost_words("using deepgrame with remi", ["Deepgram", "Remi"]), "using Deepgram with Remi")
+        self.assertEqual(apply_boost_words("using deepgrame with remii", ["Deepgram", "Remii"]), "using Deepgram with Remii")
         self.assertEqual(reconcile_transcripts("hello world", "Hello world", None), "hello world")
         self.assertEqual(reconcile_transcripts("", "only deepgram", None), "only deepgram")
 
@@ -84,7 +84,7 @@ class ParityTests(unittest.TestCase):
                     self.assertEqual(invoke("set_tone", {"tone": "informal"}), "informal")
                     self.assertEqual(invoke("set_cloud_fallback_to_local", {"enabled": False}), False)
                     self.assertEqual(invoke("set_voice_browser_commands", {"enabled": True}), True)
-                    self.assertEqual(invoke("set_boost_words", {"words": ["Remi", "Remi", "Groq"]}), ["Remi", "Groq"])
+                    self.assertEqual(invoke("set_boost_words", {"words": ["Remii", "Remii", "Groq"]}), ["Remii", "Groq"])
                 finally:
                     server.stop()
             finally:

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from voicecore import config
 
-SERVICE = "remi-suite-py"
+SERVICE = "remii-suite-py"
 
 
 def _secrets_path() -> Path:

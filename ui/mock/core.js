@@ -50,7 +50,7 @@ const state = {
   overlayPosition: null,
   overlayMoving: false,
   lastOverlayMove: 0,
-  boostWords: ['Remi', 'Deepgram'],
+  boostWords: ['Remii', 'Deepgram'],
   tone: 'formal',
   keepMicReady: 'while_running',
   trigger: { key: DEFAULT_KEY, label: mac ? 'Ctrl+Option' : 'Ctrl+Win', warnings: [], isDefault: true },
@@ -216,7 +216,7 @@ const COMMANDS = {
     new Promise((resolve, reject) => {
       const local = state.local;
       const tier = local.tiers.find((t) => t.id === id);
-      if (!tier || (model !== 'auto' && model !== id)) return reject("Remi doesn't know that Local model.");
+      if (!tier || (model !== 'auto' && model !== id)) return reject("Remii doesn't know that Local model.");
       if (tier.bytes !== bytes) return reject('The download size changed. Check it and try again.');
       Object.assign(local, {
         downloading: tier.id,
@@ -313,7 +313,7 @@ const COMMANDS = {
     emit('state-changed', null);
   },
   star_on_github: () => {
-    console.info('mock: open https://github.com/gour4v97/remi');
+    console.info('mock: open https://github.com/gour4v97/remii');
     state.showStar = false;
     emit('state-changed', null);
   },

@@ -24,13 +24,13 @@
 
 <header class="page-head">
   <h1>What's new</h1>
-  <p>Changes in each Remi release, newest first.</p>
+  <p>Changes in each Remii release, newest first.</p>
 </header>
 
 <div class="group">
   <div class="row">
     <span class="row-text">
-      <span>Remi {ui.app.version}</span>
+      <span>Remii {ui.app.version}</span>
       {#if pending}
         <span class="hint ok">{pending} is ready</span>
       {:else}

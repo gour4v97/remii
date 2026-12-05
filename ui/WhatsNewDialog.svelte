@@ -32,7 +32,7 @@
     <header>
       <Logo size={36} />
       <div>
-        <p class="eyebrow">Remi was updated</p>
+        <p class="eyebrow">Remii was updated</p>
         <h2 id="whats-new-title">What's new in {version}</h2>
         {#if since}<p class="hint">Everything since {since}.</p>{/if}
       </div>

@@ -72,7 +72,7 @@ def model_path(name: str) -> Path:
     p = config.model_path(name)
     if not p.exists():
         raise FileNotFoundError(
-            f"model '{name}' not found — get it with: remi-cli model download {name}")
+            f"model '{name}' not found — get it with: remii-cli model download {name}")
     return p
 
 
@@ -199,7 +199,7 @@ def transcribe_pcm(pcm: bytes, model: str, language: str = "hinglish", cfg: dict
 
 
 def _transcribe_server(wav_path: Path, port: int, language: str, prompt: str = "") -> str:
-    boundary = "----remi" + uuid.uuid4().hex
+    boundary = "----remii" + uuid.uuid4().hex
     parts = []
     parts.append(
         f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{wav_path.name}"\r\n'

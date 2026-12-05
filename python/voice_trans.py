@@ -1,7 +1,7 @@
-"""Compatibility shim — Voice Trans and Remi are now unified in remi.py."""
+"""Compatibility shim — Voice Trans and Remii are now unified in remii.py."""
 import sys
 
-from remi import main
+from remii import main
 
 if __name__ == "__main__":
     sys.exit(main())

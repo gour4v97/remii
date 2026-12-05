@@ -47,10 +47,10 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<nav aria-label="Remi" onkeydown={onKey}>
+<nav aria-label="Remii" onkeydown={onKey}>
   <div class="brand">
     <Logo size={26} />
-    <span class="label">Remi</span>
+    <span class="label">Remii</span>
   </div>
   <ul>
     {#each PAGES as page (page.id)}

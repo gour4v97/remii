@@ -1,4 +1,4 @@
-# Remi Suite — Python
+# Remii Suite — Python
 
 Unified Windows voice dictation and browser-control tray app in pure Python. Transcription runs locally through **whisper.cpp** (`whisper-server.exe` / `whisper-cli.exe`, auto-downloaded and SHA-256 verified on first use) or via Groq + Deepgram cloud ASR.
 
@@ -14,15 +14,15 @@ py -m pip install -r requirements.txt
 
 ```powershell
 # tray app (Ctrl+Alt+Space: hold-to-talk, double-tap hands-free, Esc to cancel)
-python remi.py --ui
+python remii.py --ui
 
-# CLI helpers (use remi-cli.exe in the installed app)
-python remi.py say "open youtube"
-python remi.py say-audio somefile.wav
-python remi.py history
-python remi.py doctor
-python remi.py model list
-python remi.py autostart on
+# CLI helpers (use remii-cli.exe in the installed app)
+python remii.py say "open youtube"
+python remii.py say-audio somefile.wav
+python remii.py history
+python remii.py doctor
+python remii.py model list
+python remii.py autostart on
 ```
 
 ## What you can say (browser)
@@ -44,7 +44,7 @@ python remi.py autostart on
 ## Performance
 
 - One **whisper.cpp server** stays warm (default port 9177) — model loads once, not per command
-- On NVIDIA machines the **CUDA build** (`py remi.py model download-cuda`, also automatic) takes transcription from ~30 s to **~0.3 s**
+- On NVIDIA machines the **CUDA build** (`py remii.py model download-cuda`, also automatic) takes transcription from ~30 s to **~0.3 s**
 - `whisper-cli.exe` remains as an automatic fallback
 - TTS uses a cached engine so confirmations are instant
 
@@ -55,7 +55,7 @@ voicecore/        shared engine: config, capture (sounddevice), ASR (whisper.cpp
                   cloud ASR (Groq/Deepgram), gesture state machine, formatting,
                   Devanagari→Roman transliteration, delivery (SendInput/clipboard),
                   CDP client, command router, history, UI server
-remi.py           unified tray + CLI entrypoint
+remii.py           unified tray + CLI entrypoint
 ```
 
 ## Notes

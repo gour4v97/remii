@@ -51,7 +51,7 @@ def _write_cache(data: dict[str, Any]) -> None:
 
 
 def _fetch_latest_release(url: str = RELEASE_API) -> dict[str, Any]:
-    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "remi-suite-py"})
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "remii-suite-py"})
     with urllib.request.urlopen(req, timeout=8) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -61,7 +61,7 @@ def _pick_installer_asset(release: dict[str, Any]) -> tuple[str | None, str | No
     chosen = None
     for asset in assets:
         name = str(asset.get("name", "")).lower()
-        if name.endswith(".exe") and ("setup" in name or "remi" in name):
+        if name.endswith(".exe") and ("setup" in name or "remii" in name):
             chosen = asset
             break
     if chosen is None:
@@ -85,7 +85,7 @@ def _pick_installer_asset(release: dict[str, Any]) -> tuple[str | None, str | No
             sha_url = asset.get("browser_download_url")
             if sha_url:
                 try:
-                    req = urllib.request.Request(sha_url, headers={"User-Agent": "remi-suite-py"})
+                    req = urllib.request.Request(sha_url, headers={"User-Agent": "remii-suite-py"})
                     with urllib.request.urlopen(req, timeout=8) as r:
                         for line in r.read().decode("utf-8").splitlines():
                             parts = line.strip().split()
@@ -156,7 +156,7 @@ def install_update(
     if not expected_sha256:
         raise RuntimeError("Missing SHA-256 checksum for update installer.")
     config.ensure_dirs()
-    target = config.LOCALAPPDATA / "remi-suite-update.exe"
+    target = config.LOCALAPPDATA / "remii-suite-update.exe"
     tmp = target.with_suffix(".tmp")
     if downloader is not None:
         downloader(asset_url, tmp)

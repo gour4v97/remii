@@ -81,7 +81,7 @@ def ensure_cdp(cfg) -> bool:
     if not exe:
         return False
     from . import config
-    profile = None if cfg.get("browser_profile", "remi") == "default" else str(config.LOCALAPPDATA / "browser-profile")
+    profile = None if cfg.get("browser_profile", "remii") == "default" else str(config.LOCALAPPDATA / "browser-profile")
     return browser.launch(exe, cfg["cdp_port"], profile)
 
 

@@ -4,8 +4,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-APPDATA = Path(os.environ["APPDATA"]) / "remi-suite-py"
-LOCALAPPDATA = Path(os.environ["LOCALAPPDATA"]) / "remi-suite-py"
+APPDATA = Path(os.environ["APPDATA"]) / "remii-suite-py"
+LOCALAPPDATA = Path(os.environ["LOCALAPPDATA"]) / "remii-suite-py"
 VT_MODELS = Path(os.environ["LOCALAPPDATA"]) / "voice-trans" / "models"  # borrow from the .NET suite
 BIN_DIR = LOCALAPPDATA / "bin"
 
@@ -61,7 +61,7 @@ def load(app: str) -> dict:
 
 def save(app: str, cfg: dict):
     ensure_dirs()
-    lines = [f"# remi-suite-py {app} config", ""]
+    lines = [f"# remii-suite-py {app} config", ""]
     for k in DEFAULTS:
         if k in cfg:
             v = cfg[k]
@@ -72,7 +72,7 @@ def save(app: str, cfg: dict):
 
 
 def model_path(name: str) -> Path:
-    """Remi-suite models dir first, then borrow the .NET suite's models (same ggml format)."""
+    """Remii-suite models dir first, then borrow the .NET suite's models (same ggml format)."""
     own = LOCALAPPDATA / "models" / f"ggml-{name}.bin"
     if own.exists():
         return own

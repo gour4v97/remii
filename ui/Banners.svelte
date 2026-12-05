@@ -26,7 +26,7 @@
       <div class="banner" role="status">
         <span class="text">
           <strong>Update available</strong>
-          <span class="muted">Remi {ui.app.updateVersion.replace(/^v/, '')} is ready to install.</span>
+          <span class="muted">Remii {ui.app.updateVersion.replace(/^v/, '')} is ready to install.</span>
           {#if ui.updateError}<span class="error" role="alert">{ui.updateError}</span>{/if}
         </span>
         <span class="actions">
@@ -42,7 +42,7 @@
     {#if ui.app.showStar}
       <div class="banner" role="status">
         <span class="text">
-          <strong>Enjoying Remi?</strong>
+          <strong>Enjoying Remii?</strong>
           {#if starError}<span class="error" role="alert">{starError}</span>{/if}
         </span>
         <span class="actions">

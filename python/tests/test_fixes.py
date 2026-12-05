@@ -37,16 +37,16 @@ class FixesTests(unittest.TestCase):
 
         def fake_urlopen(req, timeout=300):
             captured["body"] = req.data
-            return FakeResp(json.dumps({"text": "Namaste Remi"}).encode("utf-8"))
+            return FakeResp(json.dumps({"text": "Namaste Remii"}).encode("utf-8"))
 
         with tempfile.TemporaryDirectory() as tmp:
             wav = Path(tmp) / "test.wav"
             wav.write_bytes(b"RIFF\x00\x00\x00\x00WAVE")
             with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
-                out = asr._transcribe_server(wav, 9177, "hinglish", prompt="Namaste, Remi")
-        self.assertEqual(out, "Namaste Remi")
+                out = asr._transcribe_server(wav, 9177, "hinglish", prompt="Namaste, Remii")
+        self.assertEqual(out, "Namaste Remii")
         self.assertIn(b'name="prompt"', captured["body"])
-        self.assertIn(b"Namaste, Remi", captured["body"])
+        self.assertIn(b"Namaste, Remii", captured["body"])
 
     @unittest.skipUnless(HAS_NUMPY, "numpy not installed")
     def test_mic_capture_keep_open_discards_when_idle(self) -> None:
@@ -123,7 +123,7 @@ class FixesTests(unittest.TestCase):
             config.APPDATA = Path(tmp) / "app"
             config.LOCALAPPDATA = Path(tmp) / "loc"
             try:
-                bridge = UiBridge("remi-py", config.load("remi-py"))
+                bridge = UiBridge("remii-py", config.load("remii-py"))
                 for cmd in ("drag_overlay", "overlay_layout", "overlay_layout_drawn", "open_permission_settings"):
                     self.assertIsNone(bridge.handle(cmd, {}))
             finally:

@@ -27,7 +27,7 @@ class UpdaterTests(unittest.TestCase):
                 "tag_name": "v9.9.9",
                 "body": "Faster Whisper",
                 "assets": [
-                    {"name": "remi-suite-setup.exe", "browser_download_url": "https://example.com/setup.exe"}
+                    {"name": "remii-suite-setup.exe", "browser_download_url": "https://example.com/setup.exe"}
                 ],
             }
 
