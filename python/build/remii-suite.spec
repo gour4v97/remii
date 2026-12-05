@@ -4,7 +4,7 @@
 from PyInstaller.utils.hooks import collect_submodules
 
 ROOT = SPECPATH + "/.."          # python/
-ICON = SPECPATH + "/remi.ico"
+ICON = SPECPATH + "/remii.ico"
 
 hidden = collect_submodules("pyttsx3") + ["comtypes", "win32com", "pystray._win32"]
 datas = [(ROOT + "/ui", "ui")]   # the built Svelte UI, served by voicecore/ui_server.py
