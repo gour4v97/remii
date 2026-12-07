@@ -62,17 +62,18 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 16px 28px 0;
+    padding: 16px 32px 0;
   }
   .banner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 9px 10px 9px 14px;
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--accent) 11%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+    padding: 10px 12px 10px 16px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-elevated));
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+    box-shadow: var(--shadow-low);
   }
   .text {
     display: flex;

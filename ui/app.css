@@ -1,20 +1,25 @@
 :root {
   color-scheme: dark;
-  --surface: var(--color-background-surface);
+  --surface: var(--color-background-body);
+  --surface-elevated: var(--color-background-surface);
+  --sidebar: color-mix(in srgb, var(--color-background-body) 84%, #000000);
   --accent: var(--color-accent);
+  --on-accent: var(--color-on-accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --processing: var(--color-info);
   --success: var(--color-success);
+  --warning: var(--color-warning);
   --failure: var(--color-error);
   --text: var(--color-text-primary);
   --text-2: var(--color-text-secondary);
   --overlay-1: var(--color-overlay-hover);
   --overlay-2: var(--color-overlay-pressed);
   --border: var(--color-border-emphasized);
-  /* The sidebar sits a step below the surface; hairlines split rows inside
-     a grouped card. */
-  --sidebar: var(--color-background-body);
   --hairline: var(--color-border);
   --radius: var(--radius-container);
+  --radius-sm: var(--radius-element);
+  --radius-xs: var(--radius-inner);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 *,
@@ -26,11 +31,13 @@
 html,
 body {
   margin: 0;
+  height: 100%;
   background: var(--surface);
   color: var(--text);
-  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-family-body, 'Plus Jakarta Sans', system-ui, sans-serif);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -49,18 +56,18 @@ textarea {
   }
 }
 
-/* Shared controls. Screens keep only their own layout in scoped styles. */
-
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
 
 h1 {
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--font-family-heading, inherit);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 button {
@@ -73,7 +80,7 @@ button:disabled {
 
 button:focus-visible,
 .switch input:focus-visible + .track {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-outline-color, var(--accent));
   outline-offset: 2px;
 }
 
@@ -82,7 +89,7 @@ button:focus-visible,
 }
 
 .hint {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-2);
 }
 
@@ -95,66 +102,105 @@ button:focus-visible,
   color: var(--failure);
 }
 
+.mono {
+  font-family: var(--font-mono);
+}
+
 .card {
-  background: var(--overlay-1);
-  border: 1px solid var(--overlay-2);
-  border-radius: 12px;
-  padding: 12px 14px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-low), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .primary {
   background: var(--accent);
-  color: var(--surface);
+  color: var(--on-accent);
   border: 0;
-  border-radius: 32px;
-  padding: 11px 20px;
-  font-weight: 600;
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
+.primary:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .primary:disabled {
   background: var(--overlay-2);
   color: var(--text-2);
+  box-shadow: none;
 }
 
 .primary.busy:disabled {
   background: var(--processing);
-  color: var(--surface);
+  color: var(--on-accent);
   cursor: progress;
 }
 
-/* The quiet pill: Copy, Replace, Save words, Get a free API key. */
 .pill {
-  background: var(--overlay-2);
+  background: color-mix(in srgb, var(--surface-elevated) 70%, var(--overlay-2));
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 32px;
-  padding: 3px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 500;
   flex: none;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.pill:hover:not(:disabled) {
+  background: var(--overlay-2);
+  border-color: var(--border);
+}
+
+.pill:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .pill:disabled {
   color: var(--text-2);
+  opacity: 0.65;
 }
 
 .link {
   background: none;
   border: 0;
   padding: 0;
-  color: var(--processing);
-  text-decoration: underline;
+  color: var(--color-text-accent, var(--accent));
+  text-decoration: none;
+  font-weight: 500;
   text-align: left;
+  transition: opacity 0.12s ease;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .input-wrap {
   display: flex;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .input-wrap:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .input-wrap input {
@@ -163,14 +209,14 @@ button:focus-visible,
   background: transparent;
   border: 0;
   outline: 0;
-  padding: 9px 12px;
-  border-radius: 10px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
 }
 
 .input-wrap input::placeholder,
 textarea::placeholder {
   color: var(--text-2);
-  opacity: 1;
+  opacity: 0.85;
 }
 
 .input-wrap input:disabled {
@@ -181,8 +227,11 @@ textarea::placeholder {
   background: transparent;
   border: 0;
   color: var(--text-2);
-  padding: 0 12px;
-  border-radius: 10px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  transition: color 0.12s ease, background 0.12s ease;
 }
 
 .reveal:hover {
@@ -194,8 +243,8 @@ textarea::placeholder {
   position: relative;
   display: inline-block;
   flex: none;
-  width: 40px;
-  height: 22px;
+  width: 44px;
+  height: 24px;
 }
 
 .switch input {
@@ -211,10 +260,10 @@ textarea::placeholder {
 .track {
   position: absolute;
   inset: 0;
-  border-radius: 32px;
+  border-radius: 999px;
   background: var(--overlay-2);
-  border: 1px solid var(--border);
-  transition: background 0.15s;
+  border: 1px solid var(--hairline);
+  transition: background 0.16s ease, border-color 0.16s ease;
   pointer-events: none;
 }
 
@@ -222,11 +271,13 @@ textarea::placeholder {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--text);
-  transition: transform 0.15s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
+  pointer-events: none;
 }
 
 .switch input:checked + .track {
@@ -235,40 +286,60 @@ textarea::placeholder {
 }
 
 .switch input:checked + .track .thumb {
-  transform: translateX(18px);
-  background: var(--surface);
+  transform: translateX(20px);
+  background: var(--on-accent);
 }
 
 .switch input:disabled + .track {
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 .chip {
-  background: var(--overlay-2);
+  background: var(--surface);
+  color: var(--text-2);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.14s ease;
+}
+
+.chip:hover:not(:disabled):not(.on) {
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 32px;
-  padding: 3px 12px;
+  border-color: var(--border);
+  background: var(--overlay-1);
 }
 
 .chip.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--surface);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 .chip:disabled:not(.on) {
   color: var(--text-2);
+  opacity: 0.6;
 }
 
 kbd {
-  font: inherit;
-  font-weight: 600;
-  padding: 1px 8px;
-  border-radius: 8px;
-  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-elevated) 95%, #fff 5%), var(--surface));
   border: 1px solid var(--border);
-  border-bottom-width: 2px;
+  border-bottom-width: 2.5px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  color: var(--text);
+}
+
+p kbd {
+  padding: 1px 6px;
+  font-size: 11.5px;
 }
 
 * {
@@ -276,35 +347,30 @@ kbd {
   scrollbar-color: var(--border) transparent;
 }
 
-/* A key named inside a sentence: lighter than a standalone key cap. */
-p kbd {
-  padding: 0 6px;
-  font-weight: 500;
-}
-
-/* A page of the main window: title, one muted line, then grouped cards. */
 .page-head {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-bottom: 18px;
+  gap: 4px;
+  margin-bottom: 22px;
 }
 
 .page-head p {
   color: var(--text-2);
+  font-size: 13.5px;
 }
 
-/* The grouped list: one card, rows split by hairlines. */
 .group {
   display: flex;
   flex-direction: column;
-  background: var(--overlay-1);
-  border: 1px solid var(--overlay-2);
+  background: var(--surface-elevated);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-low), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  overflow: hidden;
 }
 
 .group > * {
-  padding: 11px 14px;
+  padding: 13px 16px;
 }
 
 .group > * + * {
@@ -316,16 +382,16 @@ p kbd {
 }
 
 .group-label {
-  margin: 0 0 7px 2px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  margin: 0 0 8px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-2);
 }
 
 * + .group-label {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 .row {
@@ -333,20 +399,25 @@ p kbd {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 26px;
+  min-height: 28px;
 }
 
 label.row {
   cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+label.row:hover {
+  background: var(--overlay-1);
 }
 
 .row-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-/* A row whose control sits under its title (the Trigger Key, a key form). */
 .block {
   display: flex;
   flex-direction: column;
@@ -354,14 +425,14 @@ label.row {
 }
 
 .group > .error {
-  padding-top: 9px;
-  padding-bottom: 9px;
+  padding-top: 10px;
+  padding-bottom: 10px;
   font-size: 13px;
 }
 
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
 }

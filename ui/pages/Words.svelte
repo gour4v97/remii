@@ -64,12 +64,14 @@
     display: block;
     width: 100%;
     resize: none;
-    padding: 12px 14px;
+    padding: 14px 16px;
     border: 0;
     border-radius: var(--radius) var(--radius) 0 0;
-    background: transparent;
+    background: var(--surface);
     outline: 0;
-    line-height: 1.5;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1.65;
     font-variant-ligatures: none;
   }
   textarea:focus-visible {

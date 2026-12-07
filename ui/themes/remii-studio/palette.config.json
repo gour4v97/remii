@@ -1,0 +1,122 @@
+{
+  "recipe": "astryx-oklch-v2",
+  "vibrancy": 68,
+  "modeStrategy": "light-and-dark",
+  "families": [
+    {
+      "id": "accent",
+      "name": "Accent",
+      "seed": "#ff6b4a",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 65,
+          "color": "#ff6b4a",
+          "policy": "exact"
+        },
+        {
+          "mode": "dark",
+          "stop": 65,
+          "color": "#ff6b4a",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "neutral",
+      "name": "Neutral",
+      "seed": "#181a20",
+      "kind": "neutral",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 10,
+          "color": "#181a20",
+          "policy": "exact"
+        },
+        {
+          "mode": "dark",
+          "stop": 10,
+          "color": "#181a20",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "success",
+      "name": "Success",
+      "seed": "#34d399",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 75,
+          "color": "#34d399",
+          "policy": "exact"
+        },
+        {
+          "mode": "dark",
+          "stop": 75,
+          "color": "#34d399",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "warning",
+      "name": "Warning",
+      "seed": "#fbbf24",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 80,
+          "color": "#fbbf24",
+          "policy": "exact"
+        },
+        {
+          "mode": "dark",
+          "stop": 80,
+          "color": "#fbbf24",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "danger",
+      "name": "Danger",
+      "seed": "#fb7185",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 70,
+          "color": "#fb7185",
+          "policy": "exact"
+        },
+        {
+          "mode": "dark",
+          "stop": 70,
+          "color": "#fb7185",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "info",
+      "name": "Info",
+      "seed": "#38bdf8",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 70,
+          "color": "#38bdf8",
+          "policy": "exact"
+        },
+        {
+          "mode": "dark",
+          "stop": 70,
+          "color": "#38bdf8",
+          "policy": "exact"
+        }
+      ]
+    }
+  ]
+}

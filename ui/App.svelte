@@ -115,28 +115,32 @@
   }
   .shell {
     display: grid;
-    grid-template-columns: 188px 1fr;
+    grid-template-columns: 208px 1fr;
     height: 100vh;
+    background: var(--surface);
   }
   .content {
     display: flex;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    background:
+      radial-gradient(80% 45% at 50% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+      var(--surface);
   }
   /* Pages fit the window; scrolling is only a fallback for long content. */
   .pane {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 22px 28px 20px;
+    padding: 26px 32px 24px;
   }
   @media (max-width: 620px) {
     .shell {
-      grid-template-columns: 56px 1fr;
+      grid-template-columns: 60px 1fr;
     }
     .pane {
-      padding: 20px 20px 18px;
+      padding: 20px 18px 18px;
     }
   }
   :global(.banners) + .pane {
@@ -144,8 +148,8 @@
   }
   /* A maximized window centres the page instead of stretching it. */
   .page {
-    max-width: 720px;
+    max-width: 760px;
     margin: 0 auto;
-    animation: page-in 120ms ease-out;
+    animation: page-in 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 </style>

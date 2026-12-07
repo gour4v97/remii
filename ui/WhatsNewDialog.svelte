@@ -59,14 +59,14 @@
 
 <style>
   dialog {
-    width: min(440px, calc(100vw - 48px));
+    width: min(450px, calc(100vw - 48px));
     max-height: calc(100vh - 48px);
     padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: #1c1f24;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: var(--surface-elevated);
     color: var(--text);
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--shadow-high), 0 24px 64px rgba(0, 0, 0, 0.55);
     overflow: hidden;
   }
   dialog[open] {

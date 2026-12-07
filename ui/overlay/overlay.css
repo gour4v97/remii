@@ -7,13 +7,14 @@
    on a work area too small for the window. */
 :root {
   --s: 1;
-  --surface: rgba(23, 25, 29, 0.96);
-  --accent: #65d6a0;
-  --failure: #ff8a8a;
-  --notice: #ffb454;
-  --text: #f4f5f7;
-  --ring: rgba(244, 245, 247, 0.7);
-  --outline: rgba(244, 245, 247, 0.28);
+  --surface: rgba(24, 26, 32, 0.96);
+  --accent: #ff6b4a;
+  --success: #34d399;
+  --failure: #fb7185;
+  --notice: #fbbf24;
+  --text: #ffffff;
+  --ring: rgba(255, 255, 255, 0.72);
+  --outline: rgba(255, 255, 255, 0.22);
 }
 
 *,
@@ -108,7 +109,7 @@ body {
 
 /* Delivered: the check mark alone, like the Linux Success phase. */
 .check {
-  color: var(--accent);
+  color: var(--success);
   font-size: calc(13pt * var(--s));
   font-weight: 600;
   line-height: 1;

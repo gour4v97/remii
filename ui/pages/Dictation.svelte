@@ -675,10 +675,10 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 9px 12px;
-    border: 1px solid var(--overlay-2);
-    border-radius: 10px;
-    background: transparent;
+    padding: 10px 13px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
     cursor: pointer;
     transition:
       background 0.15s,
@@ -686,10 +686,11 @@
   }
   .mic-option:hover {
     background: var(--overlay-1);
+    border-color: var(--border);
   }
   .mic-option:has(:checked) {
     border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    background: color-mix(in srgb, var(--accent) 9%, var(--surface));
   }
   .mic-options[aria-busy='true'] .mic-option {
     cursor: progress;

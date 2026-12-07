@@ -1,0 +1,58 @@
+{
+  "name": "remii-studio",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "corners",
+      "value": "large",
+      "source": "dial"
+    },
+    {
+      "thing": "accent",
+      "value": "#ff6b4a",
+      "source": "dial"
+    },
+    {
+      "thing": "neutral",
+      "value": "#181a20",
+      "source": "dial"
+    },
+    {
+      "thing": "success",
+      "value": "#34d399",
+      "source": "dial"
+    },
+    {
+      "thing": "warning",
+      "value": "#fbbf24",
+      "source": "dial"
+    },
+    {
+      "thing": "danger",
+      "value": "#fb7185",
+      "source": "dial"
+    },
+    {
+      "thing": "info",
+      "value": "#38bdf8",
+      "source": "dial"
+    },
+    {
+      "thing": "vibrancy",
+      "value": "68",
+      "source": "dial"
+    },
+    {
+      "thing": "font",
+      "value": "Plus Jakarta Sans",
+      "source": "dial"
+    },
+    {
+      "thing": "surfaces",
+      "value": "raised",
+      "source": "dial"
+    }
+  ],
+  "palette": "11b6bdd04c9c2422969797ef64b7f8d144695396a3ceeda13baffb2cd6433190",
+  "lifted": []
+}

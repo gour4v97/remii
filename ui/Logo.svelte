@@ -1,14 +1,15 @@
 <script>
-  // The three-bar mark: mint bars, the middle one tallest. No tile, so it
-  // sits on any surface.
+  // Acoustic studio mark: 4 asymmetric signal bars inside a subtle squircle frame.
   let { size = 24 } = $props();
 </script>
 
-<svg width={size} height={size} viewBox="58 58 140 140" aria-hidden="true" focusable="false">
+<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+  <rect x="1" y="1" width="30" height="30" rx="9" fill="color-mix(in srgb, var(--accent) 14%, var(--surface-elevated, #22252b))" stroke="color-mix(in srgb, var(--accent) 36%, transparent)" stroke-width="1.2" />
   <g fill="var(--accent)">
-    <rect x="71" y="96" width="26" height="60" rx="13" />
-    <rect x="115" y="68" width="26" height="120" rx="13" />
-    <rect x="159" y="88" width="26" height="76" rx="13" />
+    <rect x="7.5" y="13" width="3" height="9" rx="1.5" opacity="0.72" />
+    <rect x="12.5" y="8" width="3" height="16" rx="1.5" />
+    <rect x="17.5" y="10.5" width="3" height="12.5" rx="1.5" opacity="0.9" />
+    <rect x="22.5" y="14.5" width="3" height="6.5" rx="1.5" opacity="0.65" />
   </g>
 </svg>
 
