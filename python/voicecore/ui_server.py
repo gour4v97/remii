@@ -31,7 +31,6 @@ TRIGGER_PRESETS = [
 
 
 class UiBridge:
-    """Shared state and command dispatcher for the Svelte UI."""
 
     def __init__(self, app_name: str, cfg: dict[str, Any], on_hotkey_change: Callable[[str], None] | None = None, overlay: Any = None):
         self.app_name = app_name

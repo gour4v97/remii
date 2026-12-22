@@ -15,7 +15,6 @@ _INFORMAL_SUBS: list[tuple[re.Pattern[str], str]] = [
 
 
 def apply_tone(text: str, tone: str = "formal") -> str:
-    """Apply 'formal' (unchanged) or 'informal' (abbreviations + no trailing period)."""
     if tone != "informal":
         return text
     out = text

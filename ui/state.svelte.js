@@ -15,7 +15,6 @@ export const ui = $state({
     // { x, y }: the pill centre as fractions of the work area; null is the
     // default spot, bottom centre.
     overlayPosition: null,
-    // Settings' "Move overlay" is under way.
     overlayMoving: false,
     // The latest move's id, on or ended; 0 before the first.
     lastOverlayMove: 0,
@@ -29,7 +28,6 @@ export const ui = $state({
     trigger: { key: '', label: '', warnings: [], isDefault: true },
     triggerPresets: [],
     hookOk: true,
-    // 'windows' | 'mac'
     platform: 'windows',
     // macOS only: { microphone: 'granted' | 'notAsked' | 'denied',
     // accessibility, inputMonitoring }; null on Windows.
@@ -40,7 +38,6 @@ export const ui = $state({
     updateNotes: null,
     // The version whose What's new was last shown; null before any was.
     seenVersion: null,
-    // The Star prompt switch, and whether its banner is due.
     starPrompt: true,
     showStar: false,
     // The dictation under way when the window loaded: { state, elapsedMs }.

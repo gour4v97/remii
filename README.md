@@ -2,15 +2,13 @@
 
 > **About this project:** Remii Suite is a Python port of [VoxFlow](https://github.com/gour4v97/voxflow), built for Windows first. The web UI in `ui/` comes from VoxFlow's Windows app, and the settings, tone, spoken formatting, Hinglish and Groq + Deepgram transcription behaviour are matched to it (see `python/tests/test_voxflow_parity.py`). Early macOS and Linux support is in the code (Keychain, Cmd+V paste, LaunchAgent, systemd service, install script) but untested.
 
-See [ROADMAP.md](ROADMAP.md) for what is done and what is still to build.
+See [ROADMAP.md](ROADMAP.md) for what is still to do.
 
-A unified voice dictation and browser-control tray app by **gour4v97**, in pure **Python**:
+Voice dictation and browser-control tray app by **gour4v97**, in pure **Python**:
 
 - **Dictation** — Hold or double-tap `Ctrl+Alt+Space` (`Esc` to cancel), speak, and the formatted transcript is typed into whatever app has focus.
-- **Voice browser commands** — When enabled, matching commands (40+ in English/Hindi/Hinglish) control Edge/Chrome over Chrome DevTools Protocol with spoken confirmations.
-- **Auto-update** — Checks GitHub Releases once a day and shows "Update available", with a What's new dialog after updating.
-- **Consented model installs** — Local models show their name and download size before downloading, resume a stopped download, and recommend a model for your GPU.
-- **Private by default** — API keys live in Windows Credential Manager (private-file fallback), and everything else stays on your machine.
+- **Voice browser commands** — When enabled, matching commands (40+ in English/Hindi/Hinglish) control Edge/Chrome over Chrome DevTools Protocol with spoken confirmations. See [`docs/COMMANDS.md`](docs/COMMANDS.md).
+- **Private by default** — API keys live in Windows Credential Manager (private-file fallback), local models show their name and download size before downloading and resume a stopped download, and everything else stays on your machine.
 
 ```
 [hotkey] → speak → [release / tap] → Whisper (GPU: ~0.3 s) → typed / browser action → spoken confirmation
@@ -18,13 +16,13 @@ A unified voice dictation and browser-control tray app by **gour4v97**, in pure 
 
 ## Download
 
-Get the installer from [the latest release](https://github.com/gour4v97/remii/releases/latest). It isn't code-signed yet, so Windows SmartScreen will warn on first run.
+Get the installer from [the latest release](https://github.com/gour4v97/remii/releases/latest). It isn't code-signed yet, so Windows SmartScreen will warn on first run. The app checks GitHub Releases once a day and shows "Update available", with a What's new dialog after updating.
 
 ## Performance
 
-- A **persistent whisper.cpp server** loads the model once and stays warm
+- A **persistent whisper.cpp server** loads the model once and stays warm (default port 9177)
 - On NVIDIA GPUs it automatically uses the **CUDA build**: transcription drops from ~30 s (CPU) to **~0.3 s**
-- No NVIDIA GPU? It transparently falls back to the CPU build — still fully offline
+- No NVIDIA GPU? It falls back to the CPU build — still fully offline. `whisper-cli.exe` remains as an automatic fallback
 - Cached SAPI TTS engine, so confirmations don't lag either
 
 ## Setup (once)
@@ -43,17 +41,27 @@ py remii.py --ui             # tray app + settings UI (Ctrl+Alt+Space)
 py remii.py autostart on     # start with Windows
 ```
 
-Full command lists: [`python/README.md`](python/README.md) and [`docs/WINDOWS.md`](docs/WINDOWS.md).
+CLI and voice commands: [`docs/COMMANDS.md`](docs/COMMANDS.md). Windows install/build/troubleshooting: [`docs/WINDOWS.md`](docs/WINDOWS.md).
+
+## Tests
+
+```powershell
+$env:PYTHONPATH = "python"
+$env:REMII_NO_UPDATE_CHECK = "1"
+py -m unittest discover -s python/tests -v
+```
 
 ## Repository layout
 
 ```
 python/          Remii Suite (voicecore engine + remii.py + tests + build)
-ui/              Svelte 5 settings UI (built into python/ui/)
+ui/              Svelte 5 settings UI source
 installer/       Inno Setup script for Windows
-docs/            Windows guide, command reference, security notes
+docs/            Windows guide, command reference
 testdata/        sample WAVs for say-audio / pipeline testing
 ```
+
+The built UI bundle in `python/ui/` is committed on purpose: the app serves it at runtime and the release build doesn't run Node. After changing anything in `ui/`, rebuild it with `npm run build` from `ui/` (Vite writes into `python/ui/`) and commit the result.
 
 ## License
 

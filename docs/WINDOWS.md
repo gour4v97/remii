@@ -6,11 +6,7 @@
 3. Launch **Remii** from the Start Menu. The tray icon appears and listens on `Ctrl+Alt+Space`.
 
 ## Run from Source
-```powershell
-py -m pip install -r python/requirements.txt
-cd python
-py remii.py --ui
-```
+See Setup and Run in the [top-level README](../README.md).
 
 ## Build the Installer Yourself
 Requires Python 3.11+ and [Inno Setup 6](https://jrsoftware.org/isinfo.php):

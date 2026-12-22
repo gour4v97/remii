@@ -36,7 +36,6 @@ def autostart_status(app: str) -> str:
 
 
 def handle_cli(app: str, script: str, value: str | None) -> int:
-    """`autostart on|off|status` CLI; returns process exit code."""
     if value == "on":
         set_autostart(app, script, True)
         print(f"autostart enabled for {app}")

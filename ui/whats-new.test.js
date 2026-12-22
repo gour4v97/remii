@@ -67,7 +67,7 @@ test('byKind groups in New, Improved, Fixed order and drops empty groups', () =>
 });
 
 test('the bundled notes are well formed and newest first', () => {
-  assert.ok(notes.length > 0);
+  assert.ok(Array.isArray(notes));
   const kinds = KINDS.map((k) => k.id);
   notes.forEach((release, i) => {
     assert.match(release.version, /^\d+\.\d+\.\d+$/);

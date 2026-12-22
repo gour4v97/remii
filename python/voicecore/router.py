@@ -163,7 +163,7 @@ def run(text: str, cfg) -> Outcome:
     if _is(t, "read title", "title batao", "kya page hai", "what page", "which page"):
         return _eval(cfg, "document.title", "page title")
 
-    # ---- media: volume & mute ----
+    # media: volume & mute
     if _is(t, "mute", "mute karo", "unmute", "unmute karo", "awaaz band karo"):
         return _eval(cfg, VOLUME_JS.replace("__D__", "0"), "mute toggle")
     if _is(t, "volume up", "volume badhao", "awaaz badhao", "awaaz badao"):
@@ -171,7 +171,7 @@ def run(text: str, cfg) -> Outcome:
     if _is(t, "volume down", "volume kam karo", "awaaz kam karo"):
         return _eval(cfg, VOLUME_JS.replace("__D__", "-0.1"), "volume down")
 
-    # ---- zoom ----
+    # zoom
     if _is(t, "zoom in", "zoom karo", "bada karo", "bada karo page"):
         return _eval(cfg, ZOOM_JS.replace("__M__", "'in'"), "zoom in")
     if _is(t, "zoom out", "chhota karo", "chota karo"):
@@ -179,7 +179,7 @@ def run(text: str, cfg) -> Outcome:
     if _is(t, "reset zoom", "normal zoom", "zoom reset"):
         return _eval(cfg, ZOOM_JS.replace("__M__", "'reset'"), "zoom reset")
 
-    # ---- fullscreen ----
+    # fullscreen
     if _is(t, "fullscreen", "full screen", "full screen karo", "poori screen"):
         return _eval(cfg, "(function(){if(document.fullscreenElement)return 'already fullscreen';"
                           "document.documentElement.requestFullscreen();return 'fullscreen';})()",
@@ -189,7 +189,7 @@ def run(text: str, cfg) -> Outcome:
                           "document.exitFullscreen();return 'exited fullscreen';})()",
                      "exit fullscreen")
 
-    # ---- find on page / print / select / copy ----
+    # find on page / print / select / copy
     find = _starts_with(t, "find", "find karo", "page me dhundo", "page pe dhundo")
     if find:
         q = find.replace("\\", "\\\\").replace('"', '\\"')
@@ -201,7 +201,7 @@ def run(text: str, cfg) -> Outcome:
     if _is(t, "copy", "copy karo", "copy this"):
         return _eval(cfg, "document.execCommand('copy')?'copied':'nothing selected to copy'", "copy selection")
 
-    # ---- local answers (no browser needed) ----
+    # local answers (no browser needed)
     if _is(t, "what time", "time batao", "time kya hua", "kitne baje hain", "samay kya hai"):
         import time as _time
         now = _time.strftime("%I:%M %p").lstrip("0")
@@ -211,7 +211,7 @@ def run(text: str, cfg) -> Outcome:
         today = _dt.date.today().strftime("%B %d, %Y")
         return Outcome(True, f"today is {today}", today)
 
-    # ---- duplicate tab ----
+    # duplicate tab
     if _is(t, "duplicate tab", "tab copy karo"):
         if not ensure_cdp(cfg):
             return Outcome(False, "browser not reachable", f"no CDP on port {cfg['cdp_port']}")

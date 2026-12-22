@@ -76,7 +76,7 @@ def model_path(name: str) -> Path:
     return p
 
 
-# ---------- persistent server ----------
+# persistent server
 
 def server_port(cfg: dict) -> int:
     return int(cfg.get("asr_port", DEFAULT_ASR_PORT))
@@ -175,7 +175,7 @@ def shutdown():
             pass
 
 
-# ---------- transcription ----------
+# transcription
 
 def transcribe_pcm(pcm: bytes, model: str, language: str = "hinglish", cfg: dict | None = None, prompt: str = "") -> str:
     """pcm = 16 kHz mono s16le. Tries the warm server first, falls back to whisper-cli."""

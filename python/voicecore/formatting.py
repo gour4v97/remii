@@ -13,7 +13,6 @@ _FORMAT_RULES: list[tuple[re.Pattern[str], str]] = [
 
 
 def apply_formatting_commands(text: str) -> str:
-    """Convert spoken formatting commands into structural characters."""
     out = text
     for pat, repl in _FORMAT_RULES:
         out = pat.sub(repl, out)
