@@ -26,6 +26,8 @@ jobs:
   build-windows:
     needs: test
     runs-on: windows-latest
+    env:
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,7 +49,7 @@ jobs:
       - name: Build Inno Setup installer
         run: iscc /DAppVersion=${{ env.APP_VERSION }} installer/remii-suite.iss
       - name: Sign installer (if certificate secret is set)
-        if: ${{ secrets.WINDOWS_CERT_PFX != '' }}
+        if: env.HAS_WINDOWS_CERT == 'true'
         env:
           WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
