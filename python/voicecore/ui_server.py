@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,6 +40,10 @@ def _model_name(choice: str) -> str:
     return {"fast": "base", "accurate": "large-v3-turbo-q5_0"}.get(choice, choice)
 
 
+def _tier_id(name: str) -> str:
+    return "accurate" if "large" in name else "fast"
+
+
 class UiBridge:
 
     def __init__(self, app_name: str, cfg: dict[str, Any], on_hotkey_change: Callable[[str], None] | None = None, overlay: Any = None):
@@ -52,7 +57,7 @@ class UiBridge:
         self.update_info: dict[str, Any] | None = None
         self.overlay_moving = False
         self.last_overlay_move = 0
-        self._dl = {"active": False, "downloaded": 0, "total": 0, "error": None}
+        self._dl = {"active": False, "tier": None, "downloaded": 0, "total": 0, "error": None}
         self._dl_cancel = threading.Event()
         self.star = StarPrompt()
         self._subscribers: list[queue.Queue[str]] = []
@@ -117,9 +122,9 @@ class UiBridge:
             "detecting": False,
             "device": "NVIDIA CUDA" if has_gpu else "CPU",
             "onGpu": has_gpu,
-            "model": "accurate" if "large" in model_name else "fast",
+            "model": _tier_id(model_name),
             "autoTier": "accurate" if has_gpu else "fast",
-            "activeTier": "accurate" if "large" in model_name else "fast",
+            "activeTier": _tier_id(model_name) if installed else None,
             "tiers": [
                 {
                     "id": "fast",
@@ -139,10 +144,10 @@ class UiBridge:
                 },
             ],
             "engine": "ready" if installed else "idle",
-            "engineTier": "accurate" if "large" in model_name else "fast",
+            "engineTier": _tier_id(model_name),
             "engineDevice": "cuda" if has_gpu else "cpu",
             "installed": installed,
-            "downloading": self._dl["active"],
+            "downloading": self._dl["tier"] if self._dl["active"] else None,  # a tier id
             "downloaded": self._dl["downloaded"],
             "total": self._dl["total"],
             "error": self._dl["error"],
@@ -379,17 +384,23 @@ class UiBridge:
 
     def _start_model_download(self, name: str, use_after: bool = False) -> None:
         self._dl_cancel.clear()
-        self._dl.update({"active": True, "downloaded": 0, "total": 0, "error": None})
+        self._dl.update({"active": True, "tier": _tier_id(name), "downloaded": 0, "total": 0, "error": None})
         self.emit("state-changed", None)
 
         def worker() -> None:
             url = models.model_url(name)
             target = config.LOCALAPPDATA / "models" / f"ggml-{name}.bin"
             try:
+                last_emit = 0.0
+
                 def prog(done: int, total: int) -> None:
+                    nonlocal last_emit
                     self._dl["downloaded"] = done
                     if total > 0:
                         self._dl["total"] = total
+                    if time.monotonic() - last_emit >= 1:  # called for every 64 KB
+                        last_emit = time.monotonic()
+                        self.emit("state-changed", None)
 
                 done = models.download_resumable(
                     url,

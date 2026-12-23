@@ -607,7 +607,7 @@
           <span class="row-text">
             <span>Download {shownTier.name} ({shownTier.modelName})</span>
             <span class="hint">
-              {mb(shownTier.bytes)} MB, once; then it works offline. English only.
+              {mb(shownTier.bytes)} MB, once; then it works offline.
               {#if !local.onGpu}It runs on the processor, so the Transcript comes a few seconds after you stop; a
                 recent 4-core or better CPU with AVX2 works best.{/if}
               Cloud stays available.

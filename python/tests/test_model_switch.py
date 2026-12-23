@@ -139,6 +139,27 @@ class BridgeTests(TempDirs):
         self._download(True).assert_called_once_with(self.cfg)
         self.assertEqual(self.cfg["local_model"], "base")
 
+    def test_download_state_names_the_tier(self):
+        """The UI looks the tier up by id; anything else breaks the Dictation page."""
+        self.assertIsNone(self.bridge.get_state()["local"]["downloading"])
+        self.assertIsNone(self.bridge.get_state()["local"]["activeTier"])
+        seen = []
+
+        def fake_download(url, target, on_progress, **kw):
+            on_progress(10, 100)
+            seen.append(self.bridge._local_ui())
+            return False
+
+        started = []
+        with mock.patch.object(models, "download_resumable", side_effect=fake_download), \
+                mock.patch.object(threading, "Thread", side_effect=lambda target, daemon: started.append(target) or mock.Mock()):
+            self.bridge.handle("download_local_model", {"tier": "accurate", "model": "accurate"})
+        with mock.patch.object(models, "download_resumable", side_effect=fake_download):
+            started[0]()
+        self.assertEqual(seen[0]["downloading"], "accurate")
+        self.assertEqual((seen[0]["downloaded"], seen[0]["total"]), (10, 100))
+        self.assertIsNone(self.bridge._local_ui()["downloading"])
+
     def test_cancelled_download_keeps_the_old_model(self):
         self._download(False).assert_not_called()
         self.assertEqual(self.cfg["local_model"], "large-v3-turbo-q5_0")
