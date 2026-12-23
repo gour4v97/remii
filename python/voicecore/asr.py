@@ -72,7 +72,8 @@ def model_path(name: str) -> Path:
     p = config.model_path(name)
     if not p.exists():
         raise FileNotFoundError(
-            f"model '{name}' not found — get it with: remii-cli model download {name}")
+            # The overlay shows only the first 48 characters
+            f"Model not downloaded: open Remii > Dictation to download it, or run: remii-cli model download {name}")
     return p
 
 
