@@ -2,9 +2,12 @@
 import json
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -68,9 +71,9 @@ class ParityTests(unittest.TestCase):
 
                     def invoke(cmd, args=None):
                         req = urllib.request.Request(
-                            url.replace("/index.html", "/api/invoke"),
+                            f"http://127.0.0.1:{server.port}/api/invoke",
                             data=json.dumps({"cmd": cmd, "args": args or {}}).encode("utf-8"),
-                            headers={"Content-Type": "application/json"},
+                            headers={"Content-Type": "application/json", "X-Remii-Token": server.token},
                             method="POST",
                         )
                         with urllib.request.urlopen(req, timeout=3) as r:
@@ -90,6 +93,49 @@ class ParityTests(unittest.TestCase):
             finally:
                 config.APPDATA = orig_appdata
                 config.LOCALAPPDATA = orig_local
+
+    def test_ui_server_rejects_other_sites(self):
+        class Bridge:
+            def __init__(self):
+                self.calls = []
+                self._subscribers = []
+                self._sub_lock = threading.Lock()
+
+            def handle(self, cmd, args):
+                self.calls.append(cmd)
+                return "ok"
+
+        bridge = Bridge()
+        server = UiServer(bridge)
+        with mock.patch.dict("os.environ", {"REMII_NO_UPDATE_CHECK": "1"}):
+            server.start()
+        base = f"http://127.0.0.1:{server.port}"
+
+        def status(path, headers, data=None):
+            req = urllib.request.Request(base + path, data=data, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=3) as r:
+                    return r.status
+            except urllib.error.HTTPError as ex:
+                with ex:
+                    return ex.code
+
+        body = b'{"cmd": "get_state"}'
+        good = {"X-Remii-Token": server.token}
+        try:
+            self.assertEqual(status("/api/invoke", {}, body), 403)
+            self.assertEqual(status("/api/invoke", {"X-Remii-Token": "wrong"}, body), 403)
+            self.assertEqual(status("/api/invoke", {**good, "Origin": "https://evil.example"}, body), 403)
+            self.assertEqual(status("/api/invoke", {**good, "Host": f"evil.example:{server.port}"}, body), 403)
+            self.assertEqual(status("/index.html", {"Host": f"evil.example:{server.port}"}), 403)
+            self.assertEqual(status("/api/events", {}), 403)
+            self.assertEqual(status("/api/events?token=wrong", {}), 403)
+            self.assertEqual(bridge.calls, [])
+            self.assertEqual(status("/api/invoke", {**good, "Origin": base}, body), 200)
+            self.assertEqual(status(f"/api/events?token={server.token}", {}), 200)
+            self.assertEqual(bridge.calls, ["get_state"])
+        finally:
+            server.stop()
 
 
 if __name__ == "__main__":

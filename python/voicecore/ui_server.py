@@ -5,6 +5,7 @@ import json
 import mimetypes
 import os
 import queue
+import secrets
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import parse_qs, urlsplit
 
 from voicecore import asr, autostart, cloud_asr, config, history, models, paths, updater
 from voicecore.star_prompt import StarPrompt
@@ -393,12 +395,18 @@ class UiBridge:
 
 
 class UiServer:
-    """Background ThreadingHTTPServer hosting the Svelte UI and /api/invoke."""
+    """Background ThreadingHTTPServer hosting the Svelte UI and /api/invoke.
+
+    Any website open in the user's browser can send requests to 127.0.0.1, so the
+    API needs the per-run token carried by the URL that start() returns.
+    """
 
     def __init__(self, bridge: UiBridge, port: int = 0):
         self.bridge = bridge
-        self.server = ThreadingHTTPServer(("127.0.0.1", port), self._make_handler())
+        self.token = secrets.token_urlsafe(32)
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), BaseHTTPRequestHandler)
         self.port = self.server.server_address[1]
+        self.server.RequestHandlerClass = self._make_handler()  # needs the real port
         self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 
     def start(self) -> str:
@@ -408,7 +416,7 @@ class UiServer:
                 self.bridge.update_info = info
                 self.bridge.emit("state-changed", None)
             updater.start_background_check(_on_found)
-        return f"http://127.0.0.1:{self.port}/index.html"
+        return f"http://127.0.0.1:{self.port}/index.html?token={self.token}"
 
     def stop(self) -> None:
         self.server.shutdown()
@@ -416,6 +424,9 @@ class UiServer:
 
     def _make_handler(self):
         bridge = self.bridge
+        token = self.token.encode()
+        hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
+        origins = {f"http://{h}" for h in hosts}
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, format: str, *args: Any) -> None:
@@ -429,7 +440,18 @@ class UiServer:
                 self.end_headers()
                 self.wfile.write(raw)
 
+            def _local_request(self) -> bool:
+                """Rejects DNS rebinding (foreign Host) and other sites (foreign Origin)."""
+                origin = self.headers.get("Origin")
+                return self.headers.get("Host") in hosts and (origin is None or origin in origins)
+
+            def _has_token(self, given: str | None) -> bool:
+                return secrets.compare_digest((given or "").encode("utf-8", "replace"), token)
+
             def do_POST(self) -> None:
+                if not self._local_request() or not self._has_token(self.headers.get("X-Remii-Token")):
+                    self._send_json(403, {"error": "Forbidden"})
+                    return
                 if self.path != "/api/invoke":
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
@@ -443,7 +465,14 @@ class UiServer:
                     self._send_json(400, {"error": str(ex)})
 
             def do_GET(self) -> None:
-                if self.path == "/api/events":
+                url = urlsplit(self.path)
+                if not self._local_request():
+                    self._send_json(403, {"error": "Forbidden"})
+                    return
+                if url.path == "/api/events":
+                    if not self._has_token(parse_qs(url.query).get("token", [""])[0]):
+                        self._send_json(403, {"error": "Forbidden"})
+                        return
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.send_header("Cache-Control", "no-cache")
@@ -469,7 +498,7 @@ class UiServer:
                                 bridge._subscribers.remove(q)
                     return
 
-                rel = self.path.split("?")[0].lstrip("/") or "index.html"
+                rel = url.path.lstrip("/") or "index.html"
                 target = (UI_DIR / rel).resolve()
                 if not str(target).startswith(str(UI_DIR.resolve())) or not target.is_file():
                     self.send_error(HTTPStatus.NOT_FOUND)
@@ -479,6 +508,7 @@ class UiServer:
                 self.send_response(200)
                 self.send_header("Content-Type", ctype or "application/octet-stream")
                 self.send_header("Content-Length", str(len(data)))
+                self.send_header("Referrer-Policy", "no-referrer")  # the page URL holds the token
                 self.end_headers()
                 self.wfile.write(data)
 
