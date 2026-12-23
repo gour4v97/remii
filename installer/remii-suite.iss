@@ -1,7 +1,7 @@
 ; Inno Setup script for Remii Suite. Build with python\build\build.bat
-; (or: iscc /DAppVersion=0.4.0 installer\remii-suite.iss after PyInstaller has run).
+; (or: iscc /DAppVersion=0.4.2 installer\remii-suite.iss after PyInstaller has run).
 #ifndef AppVersion
-  #define AppVersion "0.4.0"
+  #define AppVersion "0.4.2"
 #endif
 
 [Setup]

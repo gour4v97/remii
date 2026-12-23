@@ -14,8 +14,16 @@ class KEYBDINPUT(ctypes.Structure):
                 ("dwExtraInfo", ctypes.c_void_p)]
 
 
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [("dx", ctypes.c_int), ("dy", ctypes.c_int),
+                ("mouseData", ctypes.c_uint), ("dwFlags", ctypes.c_uint),
+                ("time", ctypes.c_uint), ("dwExtraInfo", ctypes.c_void_p)]
+
+
 class _INPUTUNION(ctypes.Union):
-    _fields_ = [("ki", KEYBDINPUT)]
+    # MOUSEINPUT is never sent, but it is the largest member: without it INPUT is
+    # smaller than Win32 expects and SendInput rejects every call.
+    _fields_ = [("mi", MOUSEINPUT), ("ki", KEYBDINPUT)]
 
 
 class INPUT(ctypes.Structure):
@@ -45,8 +53,12 @@ def type_text(text: str):
             inputs.append(_key(0x0D, 0, 0))
             inputs.append(_key(0x0D, 0, KEYEVENTF_KEYUP))
             continue
-        inputs.append(_key(0, ord(ch), KEYEVENTF_UNICODE))
-        inputs.append(_key(0, ord(ch), KEYEVENTF_UNICODE | KEYEVENTF_KEYUP))
+        # wScan holds one UTF-16 unit, so emoji go out as a surrogate pair
+        utf16 = ch.encode("utf-16-le", "surrogatepass")
+        for i in range(0, len(utf16), 2):
+            unit = int.from_bytes(utf16[i:i + 2], "little")
+            inputs.append(_key(0, unit, KEYEVENTF_UNICODE))
+            inputs.append(_key(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP))
     if not inputs:
         return
     arr = (INPUT * len(inputs))(*inputs)

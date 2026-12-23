@@ -17,6 +17,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Check the tag matches APP_VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: python
+        run: |
+          $v = py -c "from voicecore.cloud_asr import APP_VERSION; print(APP_VERSION)"
+          if ($env:GITHUB_REF_NAME -ne "v$v") {
+            Write-Error "Tag $env:GITHUB_REF_NAME does not match APP_VERSION $v in python/voicecore/cloud_asr.py"
+            exit 1
+          }
       - name: Run unit tests
         env:
           PYTHONPATH: python

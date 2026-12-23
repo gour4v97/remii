@@ -14,7 +14,7 @@ Requires Python 3.11+ and [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 cd python\build
 .\build.bat
 ```
-(Or run `iscc /DAppVersion=0.4.0 ..\..\installer\remii-suite.iss` after PyInstaller has run.)
+(Or run `iscc /DAppVersion=0.4.2 ..\..\installer\remii-suite.iss` after PyInstaller has run.)
 
 ## Troubleshooting
 - Run `remii-cli.exe doctor` (from the installed folder) or `py remii.py doctor` (from source) in PowerShell to verify your local Whisper model, browser path, and CDP port (`9222`).

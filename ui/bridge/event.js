@@ -1,9 +1,11 @@
+import { token } from './token.js';
+
 const handlers = new Map();
 let source = null;
 
 function ensureSource() {
   if (source) return;
-  source = new EventSource('/api/events');
+  source = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
   source.onmessage = (msg) => {
     try {
       const { event, payload } = JSON.parse(msg.data);
