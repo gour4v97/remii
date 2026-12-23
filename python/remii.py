@@ -381,6 +381,7 @@ def build_tray(cfg, ui_url: str, bridge: UiBridge, overlay: PillOverlay) -> Tray
     tray.on_key_press = lambda: on_press_gesture(tray, cfg, bridge, overlay)
     tray.on_key_release = lambda: on_release_gesture(tray, cfg, bridge, overlay)
     tray.on_escape = lambda: on_escape_gesture(tray, cfg, bridge, overlay)
+    tray.on_quit = asr.shutdown
     bridge.on_hotkey_change = tray.set_hotkey
     return tray
 
