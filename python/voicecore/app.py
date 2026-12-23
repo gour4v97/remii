@@ -1,6 +1,7 @@
 """Shared tray + hotkey runner for Remii."""
 from concurrent.futures import ThreadPoolExecutor
 import threading
+import time
 
 import keyboard
 import pystray
@@ -37,7 +38,6 @@ class TrayApp:
         self._key_down = False
         self._hooks: list = []
         self._dispatch = ThreadPoolExecutor(max_workers=1)
-        self.on_toggle = None
         self.on_key_press = None
         self.on_key_release = None
         self.on_escape = None
@@ -80,23 +80,25 @@ class TrayApp:
             if not all(keyboard.is_pressed(m) for m in mods):
                 return
             self._key_down = True
-            cb = self.on_key_press or self.on_toggle
+            cb = self.on_key_press
             if cb:
-                self._dispatch.submit(cb)
+                # The real key time: opening the mic can delay the handler
+                self._dispatch.submit(cb, time.monotonic())
 
         def on_up(_evt):
             if not self._key_down:
                 return
             self._key_down = False
             if self.on_key_release:
-                self._dispatch.submit(self.on_key_release)
+                self._dispatch.submit(self.on_key_release, time.monotonic())
 
         def on_esc(_evt):
             if self.on_escape:
                 self._dispatch.submit(self.on_escape)
 
-        self._hooks.append(keyboard.on_press_key(trigger, on_down))
-        self._hooks.append(keyboard.on_release_key(trigger, on_up))
+        # One hook for both directions: `keyboard` can only remove the last hook on a key,
+        # so separate ones would leave the old trigger half active after a change.
+        self._hooks.append(keyboard.hook_key(trigger, lambda e: on_up(e) if e.event_type == "up" else on_down(e)))
         self._hooks.append(keyboard.on_press_key("esc", on_esc))
 
     def set_hotkey(self, new_hotkey: str):
