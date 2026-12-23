@@ -122,18 +122,56 @@ def ensure_cuda() -> bool:
     return WHISPER_SERVER_CUDA.exists()
 
 
+def _marker_path() -> Path:
+    return config.LOCALAPPDATA / "asr-server.json"
+
+
+def _loaded_model(port: int) -> str | None:
+    """Model the server on *port* was last given. In a file because processes share the server."""
+    try:
+        data = json.loads(_marker_path().read_text(encoding="utf-8"))
+        return data["model"] if data["port"] == port else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _remember_model(port: int, model: Path) -> None:
+    _marker_path().write_text(json.dumps({"port": port, "model": str(model)}), encoding="utf-8")
+
+
+def _switch_model(port: int, model: Path) -> bool:
+    """Swaps the model inside the running server, whoever started it."""
+    print(f"loading model {model.name} ...")
+    _marker_path().unlink(missing_ok=True)  # unknown until the load succeeds
+    try:
+        _post_form(f"http://127.0.0.1:{port}/load", [("model", str(model))], timeout=120)
+    except Exception as ex:
+        print(f"model switch failed ({ex})")
+        return False
+    _remember_model(port, model)
+    return True
+
+
 def start_server(cfg: dict, wait_s: int = 90) -> bool:
-    """Starts whisper-server with the configured model; returns True when / is answering."""
+    """Gets whisper-server running with the configured model; returns True when it is ready."""
     global _server_proc, _spawned_by_us
     port = server_port(cfg)
+    name = cfg.get("local_model", "large-v3-turbo-q5_0")
     if server_up(port):
-        return True
+        wanted = config.model_path(name)
+        # keep using the loaded model until the chosen one has been downloaded
+        if not wanted.exists() or _loaded_model(port) == str(wanted):
+            return True
     ensure_binaries()
-    model = model_path(cfg.get("local_model", "large-v3-turbo-q5_0"))
+    model = model_path(name)
     lang = {"en": "en", "hi": "hi"}.get(cfg.get("language", "hinglish"), "auto")
     with _server_lock:
-        if server_up(port):  # another app started it while we waited on the lock
-            return True
+        if server_up(port):
+            if _loaded_model(port) == str(model) or _switch_model(port, model):
+                return True
+            shutdown()  # restart our own server; someone else's stays, and we use the CLI
+            if server_up(port):
+                return False
         exe = WHISPER_SERVER_CUDA if ensure_cuda() else WHISPER_SERVER
         label = "GPU" if exe == WHISPER_SERVER_CUDA else "CPU"
         print(f"starting whisper server ({label}, model {model.name}, port {port}) ...")
@@ -147,6 +185,7 @@ def start_server(cfg: dict, wait_s: int = 90) -> bool:
         deadline = time.time() + wait_s
         while time.time() < deadline:
             if server_up(port):
+                _remember_model(port, model)
                 print(f"whisper server ready ({label}).")
                 return True
             time.sleep(0.5)
@@ -167,10 +206,10 @@ def _safe_start(cfg: dict):
 
 def shutdown():
     """Explicit cleanup for tray-app quit; CLI runs intentionally leave the server warm."""
-    global _server_proc
     if _spawned_by_us and _server_proc is not None:
         try:
             _server_proc.terminate()
+            _server_proc.wait(timeout=5)
         except Exception:
             pass
 
@@ -189,7 +228,7 @@ def transcribe_pcm(pcm: bytes, model: str, language: str = "hinglish", cfg: dict
         w.writeframes(pcm)
 
     port = server_port(cfg)
-    if server_up(port) or start_server(cfg):
+    if start_server(cfg):
         try:
             return _transcribe_server(wav_path, port, language, prompt=prompt)
         except Exception as ex:
@@ -198,19 +237,13 @@ def transcribe_pcm(pcm: bytes, model: str, language: str = "hinglish", cfg: dict
     return _transcribe_cli(wav_path, model, language, prompt=prompt)
 
 
-def _transcribe_server(wav_path: Path, port: int, language: str, prompt: str = "") -> str:
+def _post_form(url: str, fields: list[tuple[str, str]], file: Path | None = None, timeout: int = 300) -> bytes:
     boundary = "----remii" + uuid.uuid4().hex
     parts = []
-    parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{wav_path.name}"\r\n'
-        f'Content-Type: audio/wav\r\n\r\n'.encode() + wav_path.read_bytes() + b"\r\n")
-    fields = [
-        ("response-format", "json"),
-        ("temperature", "0.0"),
-        ("language", {"en": "en", "hi": "hi"}.get(language, "auto")),
-    ]
-    if prompt.strip():
-        fields.append(("prompt", prompt.strip()))
+    if file is not None:
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file.name}"\r\n'
+            f'Content-Type: audio/wav\r\n\r\n'.encode() + file.read_bytes() + b"\r\n")
     for field, value in fields:
         parts.append(
             f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"\r\n\r\n{value}\r\n'.encode())
@@ -218,10 +251,21 @@ def _transcribe_server(wav_path: Path, port: int, language: str, prompt: str = "
     body = b"".join(parts)
 
     req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/inference", data=body, method="POST",
+        url, data=body, method="POST",
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=300) as r:
-        data = json.loads(r.read().decode("utf-8"))
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def _transcribe_server(wav_path: Path, port: int, language: str, prompt: str = "") -> str:
+    fields = [
+        ("response-format", "json"),
+        ("temperature", "0.0"),
+        ("language", {"en": "en", "hi": "hi"}.get(language, "auto")),
+    ]
+    if prompt.strip():
+        fields.append(("prompt", prompt.strip()))
+    data = json.loads(_post_form(f"http://127.0.0.1:{port}/inference", fields, file=wav_path).decode("utf-8"))
     return data.get("text", "").strip()
 
 

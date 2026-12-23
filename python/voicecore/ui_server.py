@@ -32,6 +32,13 @@ TRIGGER_PRESETS = [
 ]
 
 
+def _model_name(choice: str) -> str:
+    """Whisper model for a UI choice (auto, fast, accurate) or a plain model name."""
+    if choice == "auto":
+        return models.recommended_model()
+    return {"fast": "base", "accurate": "large-v3-turbo-q5_0"}.get(choice, choice)
+
+
 class UiBridge:
 
     def __init__(self, app_name: str, cfg: dict[str, Any], on_hotkey_change: Callable[[str], None] | None = None, overlay: Any = None):
@@ -192,8 +199,8 @@ class UiBridge:
             if cmd == "last_transcript":
                 if self.last_text:
                     return self.last_text
-                recent = history.tail(self.app_name, 1)
-                return recent[0].get("transcript") if recent else None
+                recent = history.load(self.app_name)
+                return next((e["transcript"] for e in reversed(recent) if e.get("transcript")), None)
             if cmd == "save_keys":
                 res: dict[str, Any] = {"saved": False, "groq": None, "deepgram": None}
                 ok_any = True
@@ -262,8 +269,7 @@ class UiBridge:
                 return self.cfg["mode"]
             if cmd == "set_local_model":
                 model = args.get("model", "accurate")
-                self.cfg["local_model"] = "base" if model == "fast" else "large-v3-turbo-q5_0"
-                self._save_cfg()
+                self._use_local_model(_model_name(str(model)))
                 return model
             if cmd == "set_star_prompt":
                 self.cfg["star_prompt"] = bool(args.get("enabled", True))
@@ -283,6 +289,7 @@ class UiBridge:
                 if not info:
                     raise RuntimeError("No update available.")
                 updater.install_update(info.get("asset_url"), expected_sha256=info.get("asset_sha256"))
+                asr.shutdown()
                 threading.Timer(0.25, lambda: os._exit(0)).start()
                 return None
             if cmd == "open_logs":
@@ -304,13 +311,13 @@ class UiBridge:
                 return None
             if cmd == "download_local_model":
                 model = args.get("model") or self.cfg.get("local_model", "large-v3-turbo-q5_0")
-                name = "base" if model == "fast" else ("large-v3-turbo-q5_0" if model == "accurate" else str(model))
+                name = _model_name(str(model))
                 if not self._dl["active"]:
-                    self._start_model_download(name)
+                    self._start_model_download(name, use_after=bool(args.get("model")))
                 return None
             if cmd == "remove_local_model":
                 model = args.get("model") or self.cfg.get("local_model", "large-v3-turbo-q5_0")
-                name = "base" if model == "fast" else ("large-v3-turbo-q5_0" if model == "accurate" else str(model))
+                name = _model_name(str(model))
                 p = config.LOCALAPPDATA / "models" / f"ggml-{name}.bin"
                 if p.exists():
                     p.unlink()
@@ -364,7 +371,13 @@ class UiBridge:
                 return None
             raise ValueError(f"Unknown command: {cmd}")
 
-    def _start_model_download(self, name: str) -> None:
+    def _use_local_model(self, name: str) -> None:
+        self.cfg["local_model"] = name
+        self._save_cfg()
+        if config.model_path(name).exists():
+            asr.prewarm(self.cfg)  # load it now, not at the next dictation
+
+    def _start_model_download(self, name: str, use_after: bool = False) -> None:
         self._dl_cancel.clear()
         self._dl.update({"active": True, "downloaded": 0, "total": 0, "error": None})
         self.emit("state-changed", None)
@@ -378,13 +391,16 @@ class UiBridge:
                     if total > 0:
                         self._dl["total"] = total
 
-                models.download_resumable(
+                done = models.download_resumable(
                     url,
                     target,
                     on_progress=prog,
                     cancel_event=self._dl_cancel,
                     expected_sha256=models.MODEL_SHA256.get(name),
                 )
+                if done and use_after:
+                    with self.lock:
+                        self._use_local_model(name)
             except Exception as ex:
                 self._dl["error"] = str(ex)
             finally:

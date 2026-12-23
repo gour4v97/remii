@@ -41,6 +41,7 @@ class TrayApp:
         self.on_key_press = None
         self.on_key_release = None
         self.on_escape = None
+        self.on_quit = None
         self._icon = pystray.Icon(
             app, make_icon(idle_color, letter),
             f"{app} (Python) — {hotkey} to act",
@@ -102,9 +103,13 @@ class TrayApp:
         self._bind_hotkey(new_hotkey)
 
     def _quit(self, icon, item):
-        icon.stop()
         import os
-        os._exit(0)
+        try:
+            icon.stop()
+            if self.on_quit:
+                self.on_quit()
+        finally:
+            os._exit(0)
 
     def run(self):
         self._icon.run()
