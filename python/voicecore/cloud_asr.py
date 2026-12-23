@@ -13,7 +13,7 @@ from pathlib import Path
 
 from voicecore import config
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.2"
 
 # API keys are kept in the Windows Credential Manager (see secrets_store.py),
 # with a private-file fallback if no credential store is available.
