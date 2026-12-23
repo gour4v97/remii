@@ -1,23 +1,42 @@
 """Microphone capture via sounddevice → 16 kHz mono s16le bytes."""
 import threading
+import time
 
 import numpy as np
 import sounddevice as sd
 
 from .asr import peak_amplitude  # re-export convenience
 
+# A live stream calls back many times a second, recording or not.
+STREAM_DEAD_AFTER_S = 1.0
+
 
 class MicCapture:
     def __init__(self):
         self._buf = bytearray()
         self._lock = threading.Lock()
+        self._open_lock = threading.Lock()  # warm() and start() run on different threads
         self._stream = None
+        self._last_data_at = 0.0
         self._native_rate = None
         self._recording = False
 
     def _open_stream(self):
-        if self._stream is not None:
-            return
+        with self._open_lock:
+            if self._stream is not None:
+                if self._stream_alive():
+                    return
+                # Unplugged, asleep or switched: it will never deliver audio again.
+                self.close()
+                _refresh_devices()
+            self._open_new_stream()
+            self._last_data_at = time.monotonic()
+
+    def _stream_alive(self) -> bool:
+        return (getattr(self._stream, "active", True)
+                and time.monotonic() - self._last_data_at < STREAM_DEAD_AFTER_S)
+
+    def _open_new_stream(self):
         try:
             self._native_rate = None
             self._stream = sd.InputStream(samplerate=16000, channels=1, dtype="int16",
@@ -43,6 +62,7 @@ class MicCapture:
             self._recording = True
 
     def _on_data(self, indata, frames, time_info, status):
+        self._last_data_at = time.monotonic()
         if not self._recording:
             return
         with self._lock:
@@ -75,6 +95,15 @@ class MicCapture:
             except Exception:
                 pass
             self._stream = None
+
+
+def _refresh_devices() -> None:
+    """PortAudio lists devices once at startup; reload it so a new default mic is seen."""
+    try:
+        sd._terminate()
+        sd._initialize()
+    except Exception:
+        pass
 
 
 def _resample_16k(pcm: bytes, src_rate: int) -> bytes:

@@ -65,8 +65,11 @@ def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, over
             bridge.set_phase("processing")
         if overlay:
             overlay.show("processing")
-        if len(pcm) < 9600:
-            raise RuntimeError("Recording too short.")
+        if not pcm:
+            raise RuntimeError("No sound from the microphone. Check it is connected and allowed in "
+                               "Windows privacy settings, then try again.")
+        if len(pcm) < 9600:  # 0.3 s of 16 kHz 16-bit mono
+            raise RuntimeError(f"Recording too short ({len(pcm) / 32000:.1f} s). Hold the keys while you speak.")
         if asr.peak_amplitude(pcm) <= 32:
             raise RuntimeError("Silent recording — is the right mic selected?")
         terms = load_dictionary()
@@ -198,18 +201,20 @@ def _on_max_duration(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, o
         _stop_and_process(tray, cfg, bridge, overlay)
 
 
-def on_press_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+def on_press_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None,
+                     at: float | None = None) -> None:
     with _lock:
-        action = _gesture.on_press()
+        action = _gesture.on_press(at)
         if action in ("start", "hands_free"):
             _start_capture(tray, cfg, bridge, overlay)
         elif action == "stop":
             _stop_and_process(tray, cfg, bridge, overlay)
 
 
-def on_release_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
+def on_release_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None,
+                       at: float | None = None) -> None:
     with _lock:
-        action = _gesture.on_release()
+        action = _gesture.on_release(at)
         if action == "stop":
             _stop_and_process(tray, cfg, bridge, overlay)
         elif action == "cancel":
@@ -377,9 +382,8 @@ def build_tray(cfg, ui_url: str, bridge: UiBridge, overlay: PillOverlay) -> Tray
                          toggle_feedback),
     ]
     tray = TrayApp(APP, hotkey, LETTER, IDLE_COLOR, menu)
-    tray.on_toggle = lambda: toggle(tray, cfg, bridge, overlay)
-    tray.on_key_press = lambda: on_press_gesture(tray, cfg, bridge, overlay)
-    tray.on_key_release = lambda: on_release_gesture(tray, cfg, bridge, overlay)
+    tray.on_key_press = lambda at: on_press_gesture(tray, cfg, bridge, overlay, at)
+    tray.on_key_release = lambda at: on_release_gesture(tray, cfg, bridge, overlay, at)
     tray.on_escape = lambda: on_escape_gesture(tray, cfg, bridge, overlay)
     tray.on_quit = asr.shutdown
     bridge.on_hotkey_change = tray.set_hotkey
