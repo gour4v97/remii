@@ -11,7 +11,13 @@ permissions:
 
 jobs:
   test:
+    uses: ./.github/workflows/test.yml
+
+  build-windows:
+    needs: test
     runs-on: windows-latest
+    env:
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,22 +32,6 @@ jobs:
             Write-Error "Tag $env:GITHUB_REF_NAME does not match APP_VERSION $v in python/voicecore/cloud_asr.py"
             exit 1
           }
-      - name: Run unit tests
-        env:
-          PYTHONPATH: python
-          REMII_NO_UPDATE_CHECK: "1"
-        run: py -m unittest discover -s python/tests -v
-
-  build-windows:
-    needs: test
-    runs-on: windows-latest
-    env:
-      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
       - name: Install dependencies
         run: |
           py -m pip install --upgrade pip
