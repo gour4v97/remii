@@ -57,6 +57,18 @@ jobs:
         run: py -m PyInstaller --noconfirm --clean build/remii-suite.spec
       - name: Build Inno Setup installer
         run: iscc /DAppVersion=${{ env.APP_VERSION }} installer/remii-suite.iss
+      - name: Check a silent install (in-app update) opens Remii
+        timeout-minutes: 5
+        run: |
+          $setup = "installer\Output\RemiiSuite-Setup-$($env:APP_VERSION).exe"
+          $p = Start-Process $setup -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES" -PassThru
+          if (-not $p.WaitForExit(180000)) { throw "Installer did not finish" }
+          if ($p.ExitCode -ne 0) { throw "Installer exited with $($p.ExitCode)" }
+          Start-Sleep -Seconds 10
+          $app = Get-Process remii -ErrorAction SilentlyContinue
+          if (-not $app) { throw "Remii was not running after a silent install" }
+          $app | Format-Table Id, Path, MainWindowTitle
+          $app | Stop-Process -Force
       - name: Sign installer (if certificate secret is set)
         if: env.HAS_WINDOWS_CERT == 'true'
         env:

@@ -29,7 +29,7 @@ DEFAULTS = {
     "voice_browser_commands": False,
     "keep_mic_ready": "while_running",
     "star_prompt": True,
-    "seen_version": "0.4.2",
+    "seen_version": "0.4.3",
     "cdp_port": 9222,
     "voice_feedback": True,
     "auto_launch_browser": True,
