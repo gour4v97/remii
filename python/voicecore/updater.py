@@ -174,5 +174,8 @@ def install_update(
     if launcher is not None:
         launcher(target)
     elif sys.platform == "win32":
-        subprocess.Popen([str(target), "/SILENT"], close_fds=True)
+        # The installer reopens Remii; without this the new copy would inherit
+        # PyInstaller's settings from this one.
+        env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+        subprocess.Popen([str(target), "/SILENT"], close_fds=True, env=env)
     return target

@@ -1,6 +1,6 @@
 # Remii Suite
 
-> **About this project:** Remii Suite is a Python port of [VoxFlow](https://github.com/gour4v97/voxflow), built for Windows first. The web UI in `ui/` comes from VoxFlow's Windows app, and the settings, tone, spoken formatting, Hinglish and Groq + Deepgram transcription behaviour are matched to it (see `python/tests/test_voxflow_parity.py`). Early macOS and Linux support is in the code (Keychain, Cmd+V paste, LaunchAgent, systemd service, install script) but untested.
+> **About this project:** Remii Suite is a Python port of [VoxFlow](https://github.com/gour4v97/voxflow), for Windows only. The web UI in `ui/` comes from VoxFlow's Windows app, and the settings, tone, spoken formatting, Hinglish and Groq + Deepgram transcription behaviour are matched to it (see `python/tests/test_voxflow_parity.py`).
 
 See [ROADMAP.md](ROADMAP.md) for what is still to do.
 
@@ -50,6 +50,8 @@ $env:PYTHONPATH = "python"
 $env:REMII_NO_UPDATE_CHECK = "1"
 py -m unittest discover -s python/tests -v
 ```
+
+UI tests: `npm ci` then `npm test`, from `ui/`. GitHub Actions runs both on every push.
 
 ## Repository layout
 

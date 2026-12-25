@@ -1,7 +1,7 @@
 ; Inno Setup script for Remii Suite. Build with python\build\build.bat
-; (or: iscc /DAppVersion=0.4.2 installer\remii-suite.iss after PyInstaller has run).
+; (or: iscc /DAppVersion=0.4.3 installer\remii-suite.iss after PyInstaller has run).
 #ifndef AppVersion
-  #define AppVersion "0.4.2"
+  #define AppVersion "0.4.3"
 #endif
 
 [Setup]
@@ -42,6 +42,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\remii.exe"; Description: "Launch Remii"; Flags: nowait postinstall skipifsilent
+; In-app updates run this installer with /SILENT after closing Remii, so open it again.
+Filename: "{app}\remii.exe"; Flags: nowait skipifnotsilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM remii.exe /IM remii-cli.exe"; Flags: runhidden; RunOnceId: "KillRemiSuite"

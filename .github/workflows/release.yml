@@ -11,26 +11,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - name: Check the tag matches APP_VERSION
-        if: startsWith(github.ref, 'refs/tags/v')
-        working-directory: python
-        run: |
-          $v = py -c "from voicecore.cloud_asr import APP_VERSION; print(APP_VERSION)"
-          if ($env:GITHUB_REF_NAME -ne "v$v") {
-            Write-Error "Tag $env:GITHUB_REF_NAME does not match APP_VERSION $v in python/voicecore/cloud_asr.py"
-            exit 1
-          }
-      - name: Run unit tests
-        env:
-          PYTHONPATH: python
-          REMII_NO_UPDATE_CHECK: "1"
-        run: py -m unittest discover -s python/tests -v
+    uses: ./.github/workflows/test.yml
 
   build-windows:
     needs: test
@@ -42,21 +23,42 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Check the tag matches APP_VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: python
+        run: |
+          $v = python -c "from voicecore.cloud_asr import APP_VERSION; print(APP_VERSION)"
+          if ($env:GITHUB_REF_NAME -ne "v$v") {
+            Write-Error "Tag $env:GITHUB_REF_NAME does not match APP_VERSION $v in python/voicecore/cloud_asr.py"
+            exit 1
+          }
       - name: Install dependencies
         run: |
-          py -m pip install --upgrade pip
-          py -m pip install -r python/requirements.txt pyinstaller
+          python -m pip install --upgrade pip
+          python -m pip install -r python/requirements.txt pyinstaller
       - name: Read app version
         id: ver
         working-directory: python
         run: |
-          $v = py -c "from voicecore.cloud_asr import APP_VERSION; print(APP_VERSION)"
+          $v = python -c "from voicecore.cloud_asr import APP_VERSION; print(APP_VERSION)"
           echo "APP_VERSION=$v" >> $env:GITHUB_ENV
       - name: Build PyInstaller bundle
         working-directory: python
-        run: py -m PyInstaller --noconfirm --clean build/remii-suite.spec
+        run: python -m PyInstaller --noconfirm --clean build/remii-suite.spec
       - name: Build Inno Setup installer
         run: iscc /DAppVersion=${{ env.APP_VERSION }} installer/remii-suite.iss
+      - name: Check a silent install (in-app update) opens Remii
+        timeout-minutes: 5
+        run: |
+          $setup = "installer\Output\RemiiSuite-Setup-$($env:APP_VERSION).exe"
+          $p = Start-Process $setup -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES" -PassThru
+          if (-not $p.WaitForExit(180000)) { throw "Installer did not finish" }
+          if ($p.ExitCode -ne 0) { throw "Installer exited with $($p.ExitCode)" }
+          Start-Sleep -Seconds 10
+          $app = Get-Process remii -ErrorAction SilentlyContinue
+          if (-not $app) { throw "Remii was not running after a silent install" }
+          $app | Format-Table Id, Path, MainWindowTitle
+          $app | Stop-Process -Force
       - name: Sign installer (if certificate secret is set)
         if: env.HAS_WINDOWS_CERT == 'true'
         env:

@@ -137,6 +137,9 @@ export const keysReady = () => ui.app.groqSaved && ui.app.deepgramSaved;
 // Local mode dictates without the Cloud keys, so it skips Setup too.
 export const dictationReady = () => keysReady() || ui.app.mode === 'local';
 
+// Local mode can't dictate until its model is on this PC.
+export const needsModel = () => ui.app.mode === 'local' && !!ui.app.local && !ui.app.local.installed;
+
 export const isMac = () => ui.app.platform === 'mac';
 
 // The releases since the last What's new the user saw, up to this version.

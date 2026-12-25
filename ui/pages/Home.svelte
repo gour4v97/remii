@@ -1,5 +1,5 @@
 <script>
-  import { ui, isMac } from '../state.svelte.js';
+  import { ui, isMac, needsModel } from '../state.svelte.js';
   import Permissions from '../Permissions.svelte';
   import ErrorLine from '../ErrorLine.svelte';
 
@@ -23,9 +23,6 @@
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   });
 
-  // Local mode can't dictate until its model is on this PC.
-  const needsModel = $derived(ui.app.mode === 'local' && !!ui.app.local && !ui.app.local.installed);
-
   // tone: ready | recording | processing | failure
   const hero = $derived.by(() => {
     if (!ui.app.hookOk && isMac()) {
@@ -44,7 +41,7 @@
         detail: "The Trigger Key isn't working. Quit Remii from the tray and open it again.",
       };
     }
-    if (needsModel && (ui.phase === 'idle' || ui.phase === 'error')) {
+    if (needsModel() && (ui.phase === 'idle' || ui.phase === 'error')) {
       return ui.app.local.downloading
         ? { tone: 'processing', badge: 'Downloading', title: 'Getting your speech model…', detail: 'You can dictate when it finishes.', action: 'Show progress' }
         : { tone: 'failure', badge: 'Setup needed', title: 'Download a speech model', detail: 'Remii needs one to turn your voice into text on this PC.', action: 'Choose a model' };
