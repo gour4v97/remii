@@ -1,5 +1,5 @@
 <script>
-  import { ui, unseenReleases } from './state.svelte.js';
+  import { ui, unseenReleases, needsModel } from './state.svelte.js';
   import Logo from './Logo.svelte';
   import Icon from './Icon.svelte';
 
@@ -17,6 +17,11 @@
     if (!ui.app.hookOk) return { tone: 'failure', label: 'Key hook off' };
     if (ui.phase === 'recording' || ui.phase === 'handsFree') return { tone: 'accent', label: 'Listening' };
     if (ui.phase === 'processing') return { tone: 'processing', label: 'Transcribing' };
+    if (needsModel()) {
+      return ui.app.local.downloading
+        ? { tone: 'processing', label: 'Downloading' }
+        : { tone: 'failure', label: 'Setup needed' };
+    }
     if (ui.phase === 'error') return { tone: 'failure', label: 'Error' };
     return { tone: 'success', label: 'Armed' };
   });
