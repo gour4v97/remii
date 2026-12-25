@@ -22,12 +22,12 @@ jobs:
           cache: pip
           cache-dependency-path: python/requirements.txt
       - name: Install dependencies
-        run: py -m pip install -r python/requirements.txt
+        run: python -m pip install -r python/requirements.txt
       - name: Run unit tests
         env:
           PYTHONPATH: python
           REMII_NO_UPDATE_CHECK: "1"
-        run: py -m unittest discover -s python/tests -v
+        run: python -m unittest discover -s python/tests -v
 
   ui:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
