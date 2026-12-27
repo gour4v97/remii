@@ -29,24 +29,25 @@ def _parse_hotkey(hotkey: str) -> tuple[list[str], str]:
 class TrayApp:
     """Hotkey gesture hooks + tray icon state and menu."""
 
-    def __init__(self, app: str, hotkey: str, letter: str, idle_color, menu_items):
+    def __init__(self, app: str, hotkey: str, letter: str, idle_color, menu_items, command_hotkey: str = ""):
         self.app = app
         self.letter = letter
         self.idle_color = idle_color
         self._state = "idle"
         self._lock = threading.Lock()
-        self._key_down = False
         self._hooks: list = []
         self._dispatch = ThreadPoolExecutor(max_workers=1)
         self.on_key_press = None
         self.on_key_release = None
+        self.on_command_press = None
+        self.on_command_release = None
         self.on_escape = None
         self.on_quit = None
         self._icon = pystray.Icon(
             app, make_icon(idle_color, letter),
             f"{app} (Python) — {hotkey} to act",
             menu=pystray.Menu(*menu_items, pystray.MenuItem("Quit", self._quit)))
-        self._bind_hotkey(hotkey)
+        self._bind_hotkey(hotkey, command_hotkey)
 
     def set_state(self, state: str, note: str = ""):
         with self._lock:
@@ -64,45 +65,58 @@ class TrayApp:
         except Exception:
             pass
 
-    def _bind_hotkey(self, hotkey: str):
+    def _bind_hotkey(self, hotkey: str, command_hotkey: str = ""):
+        """Dictation on `hotkey`, voice commands on `command_hotkey` ("" for none)."""
         for h in self._hooks:
             try:
                 keyboard.unhook(h)
             except Exception:
                 pass
         self._hooks.clear()
-        self._key_down = False
-        mods, trigger = _parse_hotkey(hotkey)
 
-        def on_down(_evt):
-            if self._key_down:
-                return
-            if not all(keyboard.is_pressed(m) for m in mods):
-                return
-            self._key_down = True
-            cb = self.on_key_press
-            if cb:
-                # The real key time: opening the mic can delay the handler
-                self._dispatch.submit(cb, time.monotonic())
-
-        def on_up(_evt):
-            if not self._key_down:
-                return
-            self._key_down = False
-            if self.on_key_release:
-                self._dispatch.submit(self.on_key_release, time.monotonic())
+        by_trigger: dict[str, list[tuple[list[str], str]]] = {}
+        for keys, kind in ((hotkey, "key"), (command_hotkey, "command")):
+            if keys and not (kind == "command" and keys == hotkey):
+                mods, trigger = _parse_hotkey(keys)
+                by_trigger.setdefault(trigger, []).append((mods, kind))
 
         def on_esc(_evt):
             if self.on_escape:
                 self._dispatch.submit(self.on_escape)
 
-        # One hook for both directions: `keyboard` can only remove the last hook on a key,
-        # so separate ones would leave the old trigger half active after a change.
-        self._hooks.append(keyboard.hook_key(trigger, lambda e: on_up(e) if e.event_type == "up" else on_down(e)))
+        # One hook per key for both directions: `keyboard` can only remove the last hook on
+        # a key, so separate ones would leave the old trigger half active after a change.
+        for trigger, choices in by_trigger.items():
+            self._hooks.append(keyboard.hook_key(trigger, self._key_handler(choices)))
         self._hooks.append(keyboard.on_press_key("esc", on_esc))
 
-    def set_hotkey(self, new_hotkey: str):
-        self._bind_hotkey(new_hotkey)
+    def _key_handler(self, choices: list[tuple[list[str], str]]):
+        held = None  # the kind ("key" or "command") whose press is under way
+
+        def handle(evt):
+            nonlocal held
+            # The real key time goes along: opening the mic can delay the handler
+            at = time.monotonic()
+            if evt.event_type == "up":
+                if held:
+                    cb, held = getattr(self, f"on_{held}_release", None), None
+                    if cb:
+                        self._dispatch.submit(cb, at)
+                return
+            if held:
+                return  # auto-repeat
+            pressed = [c for c in choices if all(keyboard.is_pressed(m) for m in c[0])]
+            if not pressed:
+                return
+            held = max(pressed, key=lambda c: len(c[0]))[1]
+            cb = getattr(self, f"on_{held}_press", None)
+            if cb:
+                self._dispatch.submit(cb, at)
+
+        return handle
+
+    def set_hotkeys(self, hotkey: str, command_hotkey: str = ""):
+        self._bind_hotkey(hotkey, command_hotkey)
 
     def _quit(self, icon, item):
         import os

@@ -117,8 +117,11 @@
       <h1>{hero.title}</h1>
       {#if hero.hint === 'ready'}
         <p class="muted">Hold <kbd>{ui.app.trigger.label}</kbd>, speak, release. Double-tap for hands-free, <kbd>Esc</kbd> to cancel.</p>
+        {#if ui.app.commandKey?.key}
+          <p class="muted">Hold <kbd>{ui.app.commandKey.label}</kbd> to give a voice command.</p>
+        {/if}
       {:else if hero.hint === 'handsFree'}
-        <p class="muted">Hands-free active. Press <kbd>{ui.app.trigger.label}</kbd> to transcribe, <kbd>Esc</kbd> to cancel.</p>
+        <p class="muted">Hands-free active. Press the same keys to finish, <kbd>Esc</kbd> to cancel.</p>
       {:else if hero.detail}
         <p class="muted">{hero.detail}</p>
       {/if}

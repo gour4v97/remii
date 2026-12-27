@@ -67,6 +67,15 @@ const state = {
         { key: 'CapsLock', name: 'Caps Lock' },
         { key: 'Ctrl+Shift+Space', name: 'Ctrl+Shift+Space' },
       ],
+  commandKey: { key: 'ctrl+alt+b', label: 'Ctrl+Alt+B' },
+  commandKeyPresets: mac
+    ? []
+    : [
+        { key: 'ctrl+alt+b', name: 'Ctrl+Alt+B' },
+        { key: 'ctrl+alt+r', name: 'Ctrl+Alt+R' },
+        { key: 'ctrl+alt+v', name: 'Ctrl+Alt+V' },
+        { key: '', name: 'Off' },
+      ],
   hookOk: screen !== 'hook-down',
   platform: mac ? 'mac' : 'windows',
   // On `hook-down` everything is missing; elsewhere only Accessibility.
@@ -176,6 +185,9 @@ const COMMANDS = {
     state.trigger = { key, label, warnings: [], isDefault: key === DEFAULT_KEY };
     return state.trigger;
   },
+  set_command_key: ({ key }) =>
+    (state.commandKey = { key, label: key ? state.commandKeyPresets.find((p) => p.key === key).name : '' }),
+  open_skills_folder: () => console.info('mock: open skills folder'),
   set_auto_paste: ({ enabled }) => (state.autoPaste = enabled),
   set_mode: ({ mode }) => {
     const local = state.local;

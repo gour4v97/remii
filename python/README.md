@@ -8,7 +8,7 @@ The Python app: `remii.py` entrypoint plus the `voicecore/` engine. Setup, run a
 voicecore/        shared engine: config, capture (sounddevice), ASR (whisper.cpp),
                   cloud ASR (Groq/Deepgram), gesture state machine, formatting,
                   Devanagari→Roman transliteration, delivery (SendInput/clipboard),
-                  CDP client, command router, history, UI server
+                  CDP client, command router, skills, history, UI server
 remii.py          tray + CLI entrypoint
 ui/               built Svelte UI bundle, served at runtime (see top-level README)
 ```

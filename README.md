@@ -7,11 +7,12 @@ See [ROADMAP.md](ROADMAP.md) for what is still to do.
 Voice dictation and browser-control tray app by **gour4v97**, in pure **Python**:
 
 - **Dictation** — Hold or double-tap `Ctrl+Alt+Space` (`Esc` to cancel), speak, and the formatted transcript is typed into whatever app has focus.
-- **Voice browser commands** — When enabled, matching commands (40+ in English/Hindi/Hinglish) control Edge/Chrome over Chrome DevTools Protocol with spoken confirmations. See [`docs/COMMANDS.md`](docs/COMMANDS.md).
+- **Voice commands** — Hold `Ctrl+Alt+B` and say one of 40+ commands in English, Hindi or Hinglish to control Edge/Chrome or open apps such as Calculator, with spoken confirmations. You can add your own as small skill files. See [`docs/COMMANDS.md`](docs/COMMANDS.md).
 - **Private by default** — API keys live in Windows Credential Manager (private-file fallback), local models show their name and download size before downloading and resume a stopped download, and everything else stays on your machine.
 
 ```
-[hotkey] → speak → [release / tap] → Whisper (GPU: ~0.3 s) → typed / browser action → spoken confirmation
+[Ctrl+Alt+Space] → speak → Whisper (GPU: ~0.3 s) → typed into the focused app
+[Ctrl+Alt+B]     → speak → Whisper (GPU: ~0.3 s) → command runs → spoken confirmation
 ```
 
 ## Download
