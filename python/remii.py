@@ -1,16 +1,17 @@
 """Remii — unified Windows voice dictation + voice-controlled browser tray app.
 
-Press the hotkey, speak, press again:
+Hold the Trigger Key and speak:
 - When voice_browser_commands is enabled and the transcript matches a browser
   command, it runs over Chrome DevTools Protocol with optional spoken feedback.
 - Otherwise it types/pastes the formatted transcript into the focused app.
+Hold the Command Key and speak: it only runs commands and never types.
 """
 import argparse
 import sys
 import threading
 import time
 
-from voicecore import asr, autostart, browser, cloud_asr, config, history, models, router, tts
+from voicecore import asr, autostart, browser, cloud_asr, config, history, models, router, skills, tts
 from voicecore.app import TrayApp, COLORS
 from voicecore.formatting import apply_boost_words, apply_formatting_commands
 from voicecore.gesture import GestureTracker
@@ -23,9 +24,11 @@ APP = "remii-py"
 HOTKEY_DEFAULT = "ctrl+alt+space"
 LETTER, IDLE_COLOR = "R", COLORS["violet"]
 
-_state = {"capturing": None, "busy": False, "mic": None, "timer": None}
+# "kind" is what the recording under way is for: "dictation" or "command"
+_state = {"capturing": None, "busy": False, "mic": None, "timer": None, "kind": "dictation"}
 _lock = threading.Lock()
 _gesture = GestureTracker()
+_gestures = {"dictation": _gesture, "command": GestureTracker()}
 
 
 def load_dictionary() -> list[str]:
@@ -58,7 +61,27 @@ def _transcribe(pcm: bytes, cfg: dict, terms: list[str]) -> str:
     return asr.transcribe_pcm(pcm, cfg["local_model"], lang, cfg, prompt=prompt)
 
 
-def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
+def _run_command(raw: str, cfg, bridge: UiBridge | None, overlay: PillOverlay | None, started: float) -> None:
+    text = router.from_speech(raw)
+    if not text:
+        raise RuntimeError("Empty transcript.")
+    if bridge:
+        bridge.set_last_transcript(text)
+    outcome = router.run(text, cfg)
+    entry = {"transcript": text, "detail": outcome.detail, "ok": outcome.ok,
+             "ms": int((time.time() - started) * 1000)}
+    if not outcome.ok:
+        entry["error"] = outcome.spoken
+    history.append(APP, entry)
+    if bridge:
+        bridge.set_phase("idle")
+    if overlay:
+        overlay.show("done" if outcome.ok else "error", outcome.spoken[:48])
+    tts.say(outcome.spoken if outcome.ok else f"Sorry, {outcome.spoken}", cfg.get("voice_feedback", True))
+
+
+def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, overlay: PillOverlay | None = None,
+            kind: str = "dictation"):
     started = time.time()
     try:
         if bridge:
@@ -74,6 +97,9 @@ def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, over
             raise RuntimeError("Silent recording — is the right mic selected?")
         terms = load_dictionary()
         text = _transcribe(pcm, cfg, terms)
+        if kind == "command":
+            _run_command(text, cfg, bridge, overlay, started)
+            return
         if cfg.get("language", "hinglish") == "hinglish":
             text = to_roman(text)
         text = apply_formatting_commands(text)
@@ -87,7 +113,8 @@ def process(pcm: bytes, cfg, tray: TrayApp, bridge: UiBridge | None = None, over
             bridge.set_last_transcript(text)
             bridge.star.record_dictation()
         if cfg.get("voice_browser_commands", False):
-            outcome = router.run(text, cfg)
+            # Skills are for the Command Key: here they could swallow a dictated sentence
+            outcome = router.run(text, cfg, use_skills=False)
             if outcome.ok:
                 history.append(APP, {"transcript": text, "detail": f"cdp:{outcome.detail}", "ok": True,
                                      "ms": int((time.time() - started) * 1000)})
@@ -141,17 +168,24 @@ def _cancel_timer() -> None:
         _state["timer"] = None
 
 
-def _start_capture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> bool:
+def _reset_gestures() -> None:
+    for g in _gestures.values():
+        g.state = "idle"
+
+
+def _start_capture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None,
+                   kind: str = "dictation") -> bool:
     if _state["busy"] or _state["capturing"] is not None:
         return False
     try:
         cap = _get_mic()
         cap.start()
     except Exception as ex:
-        _gesture.state = "idle"
+        _reset_gestures()
         tray.notify("Microphone", str(ex), error=True)
         return False
     _state["capturing"] = cap
+    _state["kind"] = kind
     max_secs = int(cfg.get("max_recording_seconds", 120) or 0)
     if max_secs > 0:
         t = threading.Timer(max_secs, _on_max_duration, args=(tray, cfg, bridge, overlay))
@@ -162,7 +196,7 @@ def _start_capture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, ove
     if bridge:
         bridge.set_phase("recording")
     if overlay:
-        overlay.show("recording")
+        overlay.show("recording", "Say a command..." if kind == "command" else None)
     return True
 
 
@@ -176,7 +210,7 @@ def _stop_and_process(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, 
     pcm = cap.stop_and_read(keep_open=_keep_mic_ready(cfg))
     _state["busy"] = False
     tray.set_state("idle", cfg.get("hotkey", HOTKEY_DEFAULT))
-    threading.Thread(target=process, args=(pcm, cfg, tray, bridge, overlay), daemon=True).start()
+    threading.Thread(target=process, args=(pcm, cfg, tray, bridge, overlay, _state["kind"]), daemon=True).start()
 
 
 def _cancel_capture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
@@ -197,24 +231,26 @@ def _on_max_duration(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, o
     with _lock:
         if _state["capturing"] is None:
             return
-        _gesture.state = "idle"
+        _reset_gestures()
         _stop_and_process(tray, cfg, bridge, overlay)
 
 
 def on_press_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None,
-                     at: float | None = None) -> None:
+                     at: float | None = None, kind: str = "dictation") -> None:
     with _lock:
-        action = _gesture.on_press(at)
+        if _state["capturing"] is not None and _state["kind"] != kind:
+            return  # the other key's recording is under way
+        action = _gestures[kind].on_press(at)
         if action in ("start", "hands_free"):
-            _start_capture(tray, cfg, bridge, overlay)
+            _start_capture(tray, cfg, bridge, overlay, kind)
         elif action == "stop":
             _stop_and_process(tray, cfg, bridge, overlay)
 
 
 def on_release_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None,
-                       at: float | None = None) -> None:
+                       at: float | None = None, kind: str = "dictation") -> None:
     with _lock:
-        action = _gesture.on_release(at)
+        action = _gestures[kind].on_release(at)
         if action == "stop":
             _stop_and_process(tray, cfg, bridge, overlay)
         elif action == "cancel":
@@ -223,17 +259,18 @@ def on_release_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None,
 
 def on_escape_gesture(tray: TrayApp, cfg: dict, bridge: UiBridge | None = None, overlay: PillOverlay | None = None) -> None:
     with _lock:
-        if _gesture.on_escape() == "cancel":
+        if "cancel" in [g.on_escape() for g in _gestures.values()]:
             _cancel_capture(tray, cfg, bridge, overlay)
 
 
-def toggle(tray: TrayApp, cfg, bridge: UiBridge | None = None, overlay: PillOverlay | None = None):
+def toggle(tray: TrayApp, cfg, bridge: UiBridge | None = None, overlay: PillOverlay | None = None,
+           kind: str = "dictation"):
     with _lock:
         if _state["capturing"] is None:
-            _gesture.state = "hands_free"
-            _start_capture(tray, cfg, bridge, overlay)
+            _gestures[kind].state = "hands_free"
+            _start_capture(tray, cfg, bridge, overlay, kind)
         else:
-            _gesture.state = "idle"
+            _reset_gestures()
             _stop_and_process(tray, cfg, bridge, overlay)
 
 
@@ -320,8 +357,7 @@ def say_audio(path: str) -> int:
         pcm = _resample_16k(samples.tobytes(), rate)
     else:
         pcm = samples.tobytes()
-    text = asr.transcribe_pcm(pcm, cfg["local_model"], "hinglish", cfg)
-    text = to_roman(text).strip()
+    text = router.from_speech(asr.transcribe_pcm(pcm, cfg["local_model"], "hinglish", cfg))
     print(f"heard    : {text}")
     outcome = router.run(text, cfg)
     history.append(APP, {"transcript": text, "detail": outcome.detail, "ok": outcome.ok, "ms": 0})
@@ -331,12 +367,27 @@ def say_audio(path: str) -> int:
     return 0 if outcome.ok else 2
 
 
+def skills_cmd() -> int:
+    mine, problems = skills.load_user()
+    for title, items in (("yours", mine), ("built in", skills.BUILTIN)):
+        print(f"{title}:")
+        for s in items:
+            print(f'  {s.name:18} say "{s.triggers[0]}"')
+    for p in problems:
+        print(f"cannot use {p}")
+    print(f"add your own in: {skills.user_dir()}")
+    return 1 if problems else 0
+
+
 def build_tray(cfg, ui_url: str, bridge: UiBridge, overlay: PillOverlay) -> TrayApp:
     import pystray
     hotkey = cfg.get("hotkey") or HOTKEY_DEFAULT
 
     def toggle_action(icon, item):
         toggle(tray, cfg, bridge, overlay)
+
+    def command_action(icon, item):
+        toggle(tray, cfg, bridge, overlay, "command")
 
     def open_settings(icon, item):
         open_ui_window(ui_url)
@@ -369,7 +420,8 @@ def build_tray(cfg, ui_url: str, bridge: UiBridge, overlay: PillOverlay) -> Tray
 
     menu = [
         pystray.MenuItem("Open Remii", open_settings, default=True),
-        pystray.MenuItem("Toggle dictation / command", toggle_action),
+        pystray.MenuItem("Start / stop dictation", toggle_action),
+        pystray.MenuItem("Start / stop a voice command", command_action),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(lambda item: f"Delivery: type  {'✓' if cfg.get('delivery_mode','type')=='type' else ''}",
                          set_mode("type")),
@@ -381,19 +433,22 @@ def build_tray(cfg, ui_url: str, bridge: UiBridge, overlay: PillOverlay) -> Tray
         pystray.MenuItem(lambda item: f"Voice feedback  {'✓' if cfg.get('voice_feedback', True) else ''}",
                          toggle_feedback),
     ]
-    tray = TrayApp(APP, hotkey, LETTER, IDLE_COLOR, menu)
+    tray = TrayApp(APP, hotkey, LETTER, IDLE_COLOR, menu, cfg.get("command_hotkey", ""))
     tray.on_key_press = lambda at: on_press_gesture(tray, cfg, bridge, overlay, at)
     tray.on_key_release = lambda at: on_release_gesture(tray, cfg, bridge, overlay, at)
+    tray.on_command_press = lambda at: on_press_gesture(tray, cfg, bridge, overlay, at, "command")
+    tray.on_command_release = lambda at: on_release_gesture(tray, cfg, bridge, overlay, at, "command")
     tray.on_escape = lambda: on_escape_gesture(tray, cfg, bridge, overlay)
     tray.on_quit = asr.shutdown
-    bridge.on_hotkey_change = tray.set_hotkey
+    bridge.on_hotkey_change = lambda _key: tray.set_hotkeys(cfg.get("hotkey") or HOTKEY_DEFAULT,
+                                                            cfg.get("command_hotkey", ""))
     return tray
 
 
 def main():
     ap = argparse.ArgumentParser(description="Remii — unified voice dictation & browser control")
     ap.add_argument("cmd", nargs="?", default="start",
-                    choices=["start", "say", "say-audio", "history", "doctor", "model", "autostart"])
+                    choices=["start", "say", "say-audio", "history", "doctor", "model", "autostart", "skills"])
     ap.add_argument("payload", nargs="?", help="command text / wav path")
     ap.add_argument("--ui", action="store_true", help="Open the Remii UI window on start")
     args = ap.parse_args()
@@ -419,6 +474,8 @@ def main():
         return 0
     if args.cmd == "model":
         return model_cmd(args)
+    if args.cmd == "skills":
+        return skills_cmd()
     if args.cmd == "autostart":
         return autostart.handle_cli(APP, __file__, args.payload)
     if args.cmd == "doctor":

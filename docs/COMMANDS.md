@@ -14,13 +14,15 @@ In the installed app, use `remii-cli.exe` instead of `py remii.py`.
 | `model download [<name>] [-y]` | Download a model with resumable transfer |
 | `model <name>` | Set the active `local_model` |
 | `model download-cuda` | Download the CUDA whisper build (also automatic on NVIDIA) |
+| `skills` | List your skills and the built-in ones, and say what is wrong with any skill file it can't use |
 | `autostart on\|off\|status` | Manage login autostart |
 
 ## Tray & Voice Modes
 - **Dictation**: Hold or double-tap `Ctrl+Alt+Space` (`Esc` to cancel), speak, and the formatted transcript is typed into the focused app.
-- **Voice browser commands**: Enable in Settings or the tray menu to route matching commands to Chrome/Edge over CDP, with spoken confirmations.
+- **Voice commands**: Hold or double-tap `Ctrl+Alt+B`, the Command Key, and say a command. It never types what you say. Change it or turn it off in Settings → Dictation.
+- **Browser commands on the Trigger Key too**: Off by default. When on, dictation that matches a browser command runs it instead of being typed. Skills only work on the Command Key.
 
-## What you can say (browser)
+## What you can say
 
 | English | Hinglish |
 |---|---|
@@ -34,4 +36,35 @@ In the installed app, use `remii-cli.exe` instead of `py remii.py`.
 | zoom in / zoom out / reset zoom | bada karo, chhota karo |
 | find text / print / select all / copy / fullscreen / exit fullscreen | page me dhundo |
 | type hello world (focused input) / click subscribe | likho hello world, dabao subscribe |
-| what time / what date (spoken locally, no browser) | kitne baje hain, date batao |
+| open that again / reopen it (the last page Remii opened since it started) | wapas kholo, phir se kholo |
+| what time is it / what date is today (spoken locally, no browser) | kitne baje hain, date batao |
+
+## Skills
+
+Built in, on the Command Key:
+
+| Say | What happens |
+|---|---|
+| calculator kholo, open notepad, paint, file explorer, task manager, windows settings | Opens the Windows app |
+| open hacker news / hugging face / stack overflow / arxiv | Opens the site; add words to search it, e.g. `stack overflow python list` |
+| morning digest / aaj ki khabar | Opens Google News top stories |
+
+### Add your own
+
+Choose **Open my skills folder** in Settings → Dictation and save a file there ending in `.toml`, for example `cricket.toml`. It works from the next command, without a restart.
+
+```toml
+name = "cricket"
+triggers = ["cricket score", "score batao"]
+
+[action]
+type = "open_url"
+url = "https://www.cricbuzz.com"
+search_url = "https://www.google.com/search?q=cricket+{query}"   # optional: used when you say more words
+spoken = "opening cricket scores"
+```
+
+- `type` is `open_url`, `open_app` (with `app = "calculator"`, `notepad`, `paint`, `file explorer`, `task manager` or `windows settings`) or `speak` (it says `spoken`).
+- Your skills are checked first, so they can replace a built-in command.
+- `enabled = false` turns a skill off.
+- Skills can't run other programs.

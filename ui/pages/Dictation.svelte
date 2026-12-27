@@ -110,6 +110,30 @@
     }
   }
 
+  let commandBusy = $state(false);
+
+  async function chooseCommandKey(key) {
+    if (commandBusy) return;
+    commandBusy = true;
+    errors.command = '';
+    try {
+      ui.app.commandKey = await invoke('set_command_key', { key });
+    } catch (e) {
+      errors.command = typeof e === 'string' ? e : 'Could not change the Command Key.';
+    } finally {
+      commandBusy = false;
+    }
+  }
+
+  async function openSkillsFolder() {
+    errors.command = '';
+    try {
+      await invoke('open_skills_folder');
+    } catch (e) {
+      errors.command = 'Could not open the skills folder.';
+    }
+  }
+
   async function toggleAutoPaste(event) {
     const box = event.currentTarget;
     autoPasteBusy = true;
@@ -379,6 +403,35 @@
       </button>
     {/if}
   </div>
+  {#if app.commandKeyPresets?.length}
+    <div class="block" role="group" aria-labelledby="command-title">
+      <div class="row">
+        <span class="row-text">
+          <span id="command-title">Command Key</span>
+          <span class="hint">
+            Hold it and say a command, like "open YouTube" or "calculator kholo". It never types what you say.
+          </span>
+        </span>
+        <kbd>{app.commandKey.label || 'Off'}</kbd>
+      </div>
+      <div class="presets">
+        {#each app.commandKeyPresets as preset (preset.key)}
+          <button
+            type="button"
+            class="chip"
+            class:on={app.commandKey.key === preset.key}
+            aria-pressed={app.commandKey.key === preset.key}
+            disabled={commandBusy}
+            onclick={() => chooseCommandKey(preset.key)}
+          >
+            {preset.name}
+          </button>
+        {/each}
+      </div>
+      <ErrorLine message={errors.command} />
+      <button type="button" class="link" onclick={openSkillsFolder}>Open my skills folder</button>
+    </div>
+  {/if}
 </div>
 
 {#if !isMac()}
@@ -464,8 +517,8 @@
   />
   <ToggleRow
     id="voice-browser-cdp"
-    label="Voice browser commands (CDP)"
-    hint="Run 'open ...', 'search ...', 'new tab', 'close tab', 'scroll', 'back', 'forward', 'refresh' on Chrome/Edge (port 9222)."
+    label="Browser commands on the Trigger Key too"
+    hint="While dictating, words that match a browser command run it instead of being typed. The Command Key works either way."
     checked={app.voiceBrowserCommands}
     busy={browserCmdBusy}
     onchange={toggleBrowserCommands}

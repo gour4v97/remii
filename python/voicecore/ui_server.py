@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
 
-from voicecore import asr, autostart, cloud_asr, config, history, models, paths, updater
+from voicecore import asr, autostart, cloud_asr, config, history, models, paths, skills, updater
 from voicecore.star_prompt import StarPrompt
 
 UI_DIR = paths.resource_dir() / "ui"
@@ -30,6 +30,13 @@ TRIGGER_PRESETS = [
     {"key": "right ctrl", "name": "Right Ctrl"},
     {"key": "caps lock", "name": "Caps Lock"},
     {"key": "ctrl+shift+space", "name": "Ctrl+Shift+Space"},
+]
+
+COMMAND_KEYS = [
+    {"key": "ctrl+alt+b", "name": "Ctrl+Alt+B"},
+    {"key": "ctrl+alt+r", "name": "Ctrl+Alt+R"},
+    {"key": "ctrl+alt+v", "name": "Ctrl+Alt+V"},
+    {"key": "", "name": "Off"},
 ]
 
 
@@ -171,6 +178,8 @@ class UiBridge:
             "keepMicReady": self.cfg.get("keep_mic_ready", "while_running"),
             "trigger": {"key": hotkey, "label": hotkey.title(), "warnings": [], "isDefault": True},
             "triggerPresets": TRIGGER_PRESETS,
+            "commandKey": self._command_key(),
+            "commandKeyPresets": COMMAND_KEYS,
             "hookOk": True,
             "platform": "mac" if sys.platform == "darwin" else ("linux" if sys.platform.startswith("linux") else "windows"),
             "permissions": None,
@@ -185,6 +194,10 @@ class UiBridge:
             "voiceBrowserCommands": bool(self.cfg.get("voice_browser_commands", False)),
             "local": self._local_ui(),
         }
+
+    def _command_key(self) -> dict[str, str]:
+        key = self.cfg.get("command_hotkey", "")
+        return {"key": key, "label": key.title()}
 
     def _overlay_pos(self) -> dict[str, float] | None:
         x = float(self.cfg.get("overlay_x", -1.0))
@@ -262,11 +275,28 @@ class UiBridge:
                 key = str(args.get("key", "")).strip().lower()
                 if not key:
                     raise ValueError("Trigger key cannot be empty.")
+                if key == self.cfg.get("command_hotkey"):
+                    raise ValueError("That is already the Command Key.")
                 self.cfg["hotkey"] = key
                 self._save_cfg()
                 if self.on_hotkey_change:
                     self.on_hotkey_change(key)
                 return {"key": key, "label": key.title(), "warnings": [], "isDefault": False}
+            if cmd == "set_command_key":
+                key = str(args.get("key", "")).strip().lower()
+                if key not in [k["key"] for k in COMMAND_KEYS]:
+                    raise ValueError("Remii doesn't know that Command Key.")
+                if key and key == self.cfg.get("hotkey"):
+                    raise ValueError("That is already the Trigger Key.")
+                self.cfg["command_hotkey"] = key
+                self._save_cfg()
+                if self.on_hotkey_change:
+                    self.on_hotkey_change(key)
+                return self._command_key()
+            if cmd == "open_skills_folder":
+                skills.user_dir().mkdir(parents=True, exist_ok=True)
+                os.startfile(str(skills.user_dir()))
+                return None
             if cmd == "set_mode":
                 mode = args.get("mode", "local")
                 self.cfg["mode"] = mode if mode in ("local", "cloud") else "local"

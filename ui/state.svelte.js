@@ -27,6 +27,9 @@ export const ui = $state({
     // come from the backend too, the default first.
     trigger: { key: '', label: '', warnings: [], isDefault: true },
     triggerPresets: [],
+    // The key for voice commands, which never types; key '' is off.
+    commandKey: { key: '', label: '' },
+    commandKeyPresets: [],
     hookOk: true,
     platform: 'windows',
     // macOS only: { microphone: 'granted' | 'notAsked' | 'denied',

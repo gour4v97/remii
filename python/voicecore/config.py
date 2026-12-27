@@ -18,6 +18,7 @@ def ensure_dirs():
 
 DEFAULTS = {
     "hotkey": "",  # each app sets its own default
+    "command_hotkey": "ctrl+alt+b",  # voice commands only; "" turns it off
     "local_model": "large-v3-turbo-q5_0",
     "delivery_mode": "type",       # voice-trans only
     "auto_paste": True,
@@ -29,7 +30,7 @@ DEFAULTS = {
     "voice_browser_commands": False,
     "keep_mic_ready": "while_running",
     "star_prompt": True,
-    "seen_version": "0.4.3",
+    "seen_version": "0.5.0",
     "cdp_port": 9222,
     "voice_feedback": True,
     "auto_launch_browser": True,
